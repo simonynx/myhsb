@@ -18,7 +18,7 @@
 		<!-- 订单列表 -->
 		<scroll-view class="order-list" scroll-y v-if="currentOrders.length > 0" @scrolltolower="loadMore">
 			<view
-				class="order-card"
+				:class="item.isHighlighted ? 'order-card is-highlighted' : 'order-card'"
 				v-for="item in currentOrders"
 				:key="item.order_number"
 			>
@@ -28,7 +28,10 @@
 						<text class="order-icon">{{ item.typeMark }}</text>
 						<view class="order-info">
 							<text class="order-type-name">{{ item.typeName }}</text>
-							<text class="order-number">No.{{ item.order_number }}</text>
+							<view class="order-number-row">
+								<text class="order-number">No.{{ item.order_number }}</text>
+								<text class="copy-chip" @tap.stop="copyOrderNumber(item.order_number)">复制</text>
+							</view>
 						</view>
 					</view>
 					<view class="status-badge" :class="item.order_status === 1 && goodsFulfillmentEntries[item.object_id] ? goodsFulfillmentEntries[item.object_id].className : item.statusClass">
@@ -205,9 +208,9 @@
 						<text class="detail-label">房间</text>
 						<text class="detail-value">{{ (item.goodsInfo && item.goodsInfo.room_name) || '未知房间' }}</text>
 					</view>
-					<view class="detail-row" v-if="item.goodsInfo && item.goodsInfo.duration">
+					<view class="detail-row" v-if="item.durationText || (item.goodsInfo && item.goodsInfo.duration)">
 						<text class="detail-label">消费时长</text>
-						<text class="detail-value">{{ item.goodsInfo.duration }}小时</text>
+						<text class="detail-value">{{ item.durationText || (item.goodsInfo.duration + '小时') }}</text>
 					</view>
 					<view class="detail-row" v-if="item.goodsInfo && item.goodsInfo.user_count">
 						<text class="detail-label">消费人数</text>
@@ -301,10 +304,12 @@
 				<view class="action-section" v-if="item.order_status === 0">
 					<view class="countdown-tip" v-if="item.end_time && item.countdownText">{{ item.countdownText }}</view>
 					<button class="btn-cancel" @click.stop="cancelOrder(item)">取消订单</button>
-					<button class="btn-pay" @click.stop="goPay(item)">立即支付</button>
+					<button :class="item.isExpiredUnpaid ? 'btn-pay btn-disabled' : 'btn-pay'" @click.stop="goPay(item)">{{ item.isExpiredUnpaid ? '已超时' : '立即支付' }}</button>
 				</view>
-				<view class="action-section" v-else-if="item.order_status === 1 && (item.canPerlerUpgrade || item.refundable)">
+				<view class="action-section" v-else-if="item.order_status === 1 && (item.canShowVerifyCode || item.canPerlerUpgrade || item.refundable || item.canQuickReview)">
+					<button class="btn-code" v-if="item.canShowVerifyCode" @click.stop="openVerifyCodeModal(item)">出示核销码</button>
 					<button class="btn-perler" v-if="item.canPerlerUpgrade" @click.stop="goPerlerUpgrade(item)">+¥{{ perlerUpgradePriceText }} 升级拼豆</button>
+					<button class="btn-review" v-if="item.canQuickReview" @click.stop="goQuickReview(item)">去评价</button>
 					<button v-if="item.refundable" class="btn-refund" @click.stop="refundOrder(item)">申请退款</button>
 				</view>
 				<view class="action-section" v-else-if="item.deletable">
@@ -323,6 +328,19 @@
 			<text class="empty-icon">单</text>
 			<text class="empty-text">暂无相关订单</text>
 			<button class="empty-btn" @tap="goAppoint">去预约</button>
+		</view>
+
+		<!-- 门票大号核销码弹窗 -->
+		<view class="code-modal-mask" v-if="codeModalVisible && codeModalOrder" @tap="closeVerifyCodeModal">
+			<view class="code-modal-card" @tap.stop>
+				<text class="code-modal-title">{{ codeModalOrder.ticketName || '到店门票' }}</text>
+				<text class="code-modal-sub">到店出示下方数字码，由店员核销入场</text>
+				<view class="code-modal-digits">
+					<text class="code-modal-value" selectable>{{ codeModalOrder.verify_code }}</text>
+				</view>
+				<text class="code-modal-meta">订单号：{{ codeModalOrder.order_number }}</text>
+				<button class="code-modal-close" @tap="closeVerifyCodeModal">知道了</button>
+			</view>
 		</view>
 	</view>
 </template>
@@ -348,6 +366,9 @@
 		0: '未支付',
 		1: '余额支付',
 		2: '微信支付',
+		3: '抖音支付',
+		4: '次卡抵扣',
+		9: '线下补差',
 	};
 
 		export default {
@@ -384,6 +405,9 @@
 		data() {
 			return {
 				tabCurrentIndex: 0,
+				targetOrderKey: '',
+				codeModalVisible: false,
+				codeModalOrder: null,
 				navList: [
 					{ state: -1, text: '全部', count: 0, orderList: [], loaded: false },
 					{ state: 0, text: '待付款', count: 0, orderList: [], loaded: false },
@@ -394,11 +418,14 @@
 			};
 		},
 		onLoad(options) {
-			if (options.state !== undefined) {
+			if (options && options.state !== undefined) {
 				var stateIndex = parseInt(options.state);
 				if (!isNaN(stateIndex) && stateIndex >= 0 && stateIndex < this.navList.length) {
 					this.tabCurrentIndex = stateIndex;
 				}
+			}
+			if (options && (options.order_number || options.id)) {
+				this.targetOrderKey = String(options.order_number || options.id);
 			}
 			this.countdownTimer = null;
 		},
@@ -496,12 +523,23 @@
 
 					this.applyPerlerUpgradeEligibility(allList.orderList);
 
+					if (this.targetOrderKey) {
+						var matched = allList.orderList.find(function(o) {
+							return String(o.order_number || '') === this.targetOrderKey
+								|| String(o.object_id || '') === this.targetOrderKey;
+						}.bind(this));
+						if (matched) {
+							matched.expanded = true;
+							matched.detailToggleText = '收起明细';
+							matched.detailToggleArrow = '↑';
+							matched.isHighlighted = true;
+							this.tabCurrentIndex = 0;
+						}
+						this.targetOrderKey = '';
+					}
+
 					// 更新count
-					this.navList[0].count = allList.orderList.length;
-					this.navList[1].count = unpaidList.orderList.length;
-					this.navList[2].count = pendingUseList.orderList.length;
-					this.navList[3].count = finishedList.orderList.length;
-					this.navList[4].count = invalidList.orderList.length;
+					this.syncTabCounts();
 
 					for (var k = 0; k < this.navList.length; k++) {
 						this.navList[k].loaded = true;
@@ -528,28 +566,45 @@
 				}
 				item.addonsPrice = (addonsPrice / 100).toFixed(2);
 
-				if (item.room && goodsInfo.time_list && goodsInfo.user_count) {
-					// 房间费用
-					var hours = goodsInfo.time_list.length;
-					var roomPrice = item.room.price_per_hour * hours + item.room.price_per_person * goodsInfo.user_count;
+				if (item.order_type === 1) {
+					item.subscriptionDeductions = this.buildSubscriptionDeductions(goodsInfo, item.room);
+					var subDiscountFen = item.subscriptionDeductions.reduce(function(sum, row) {
+						return sum + (Number(row.amount) || 0);
+					}, 0);
+					var pricing = goodsInfo.pricing || {};
+					var hasSavedBase = goodsInfo._original_amount !== undefined && goodsInfo._original_amount !== null
+						|| pricing.base_amount !== undefined && pricing.base_amount !== null;
+					var roomPrice = 0;
+					if (hasSavedBase) {
+						var baseAfterSub = goodsInfo._original_amount !== undefined && goodsInfo._original_amount !== null
+							? Number(goodsInfo._original_amount) || 0
+							: Number(pricing.base_amount) || 0;
+						roomPrice = baseAfterSub + subDiscountFen;
+					} else if (item.room && goodsInfo.time_list && goodsInfo.user_count) {
+						var hours = goodsInfo.time_list.length;
+						roomPrice = item.room.price_per_hour * hours + item.room.price_per_person * goodsInfo.user_count;
+					} else {
+						roomPrice = Number(item.original_amount || item.sku_price_real || item.pay_amount || 0);
+					}
 					item.roomPrice = (roomPrice / 100).toFixed(2);
 					item.originalPrice = ((roomPrice + addonsPrice) / 100).toFixed(2);
-					item.subscriptionDeductions = this.buildSubscriptionDeductions(goodsInfo, item.room);
 
-					// 会员折扣（如果有）
-					var discount = this.userInfo && this.userInfo.discount || 100;
-					if (goodsInfo._member_discount !== undefined) {
-						item.memberDiscount = (goodsInfo._member_discount / 100).toFixed(2);
-					} else if (discount < 100) {
-						item.memberDiscount = (roomPrice * (1 - discount / 100) / 100).toFixed(2);
+					// 优先使用服务端固化的会员折扣快照，避免会员升级后历史单明细失真
+					var savedMemberDiscount = goodsInfo._member_discount !== undefined && goodsInfo._member_discount !== null
+						? Number(goodsInfo._member_discount)
+						: (pricing.member_discount !== undefined && pricing.member_discount !== null ? Number(pricing.member_discount) : null);
+					if (savedMemberDiscount !== null && isFinite(savedMemberDiscount)) {
+						item.memberDiscount = savedMemberDiscount > 0 ? (savedMemberDiscount / 100).toFixed(2) : 0;
 					} else {
 						item.memberDiscount = 0;
 					}
 
 					// 积分抵扣（如果有）
 					if (goodsInfo._points_deducted) {
-							item.pointsDeduction = (goodsInfo._points_deducted / 100).toFixed(2);
-						} else if (goodsInfo.points_used) {
+						item.pointsDeduction = (goodsInfo._points_deducted / 100).toFixed(2);
+					} else if (pricing.points_deducted) {
+						item.pointsDeduction = (pricing.points_deducted / 100).toFixed(2);
+					} else if (goodsInfo.points_used) {
 						item.pointsDeduction = (goodsInfo.points_used / 100).toFixed(2);
 					} else {
 						item.pointsDeduction = 0;
@@ -557,8 +612,10 @@
 
 					// 优惠券抵扣（如果有）
 					if (goodsInfo._coupon_discount) {
-							item.couponDiscount = (goodsInfo._coupon_discount / 100).toFixed(2);
-						} else if (goodsInfo.coupon_discount) {
+						item.couponDiscount = (goodsInfo._coupon_discount / 100).toFixed(2);
+					} else if (pricing.coupon_discount) {
+						item.couponDiscount = (pricing.coupon_discount / 100).toFixed(2);
+					} else if (goodsInfo.coupon_discount) {
 						item.couponDiscount = (goodsInfo.coupon_discount / 100).toFixed(2);
 					} else {
 						item.couponDiscount = 0;
@@ -672,14 +729,18 @@
 				return (this.toFen(value) / 100).toFixed(2);
 			},
 			getPayMethodText(item) {
-				if (item.order_type === 2) return '微信支付';
+				var payMethod = Number(item.pay_method || 0);
+				if (item.order_type === 2) {
+					return PAY_METHOD_MAP[payMethod] || '微信支付';
+				}
 				var balanceUsed = item.goodsInfo && Number(item.goodsInfo.use_balance || 0);
 				if (balanceUsed > 0) {
-					if (Number(item.pay_method) === 1) return '余额支付';
-					if (Number(item.pay_method) === 3) return '余额+抖音';
-					if (Number(item.pay_method) === 2) return '余额+微信';
-					if (Number(item.pay_method) === 9) return '余额+线下补差';
+					if (payMethod === 1) return '余额支付';
+					if (payMethod === 3) return '余额+抖音';
+					if (payMethod === 2) return '余额+微信';
+					if (payMethod === 9) return '余额+线下补差';
 				}
+				if (PAY_METHOD_MAP[payMethod]) return PAY_METHOD_MAP[payMethod];
 				if (item.order_type === 1 && item.request_data) {
 					var totalFee = item.request_data.total_fee || 0;
 					if (item.goodsInfo && item.goodsInfo.use_balance && totalFee < parseInt(item.roomPrice * 100)) {
@@ -687,7 +748,7 @@
 					}
 					return '微信支付';
 				}
-				return PAY_METHOD_MAP[item.pay_method] || '微信支付';
+				return '微信支付';
 			},
 			getOrderTypeIcon(item) {
 				var map = ORDER_TYPE_MAP[item.order_type];
@@ -745,8 +806,9 @@
 					addRow('points', '赠送积分', item.rechargeBonusText ? '+' + item.rechargeBonusText : '');
 					addRow('balance', '赠送余额', item.rechargePresentText ? '+¥' + item.rechargePresentText : '');
 				} else if (item.order_type === 4) {
-					item.summaryTitle = goodsInfo.room_name || '线下消费';
-					addRow('duration', '时长', goodsInfo.duration ? goodsInfo.duration + '小时' : '');
+					item.summaryTitle = goodsInfo.room_name || item.room_name || '线下消费';
+					item.durationText = goodsInfo.duration_label || (goodsInfo.duration ? goodsInfo.duration + '小时' : '');
+					addRow('duration', '时长', item.durationText);
 					addRow('people', '人数', goodsInfo.user_count ? goodsInfo.user_count + '人' : '');
 					addRow('contact', '联系人', goodsInfo.contact_name);
 				} else {
@@ -756,8 +818,47 @@
 
 				item.summaryRows = rows;
 				item.expanded = false;
+				item.isHighlighted = false;
+				item.isExpiredUnpaid = false;
 				item.detailToggleText = '查看明细';
 				item.detailToggleArrow = '↓';
+				item.canShowVerifyCode = item.order_type === 6 && this.isPendingUseOrder(item) && !!item.verify_code;
+				item.canQuickReview = item.order_status === 1 && this.isFinishedOrder(item) && [1, 4, 6].indexOf(Number(item.order_type)) !== -1;
+			},
+			syncTabCounts() {
+				for (var i = 0; i < this.navList.length; i++) {
+					this.navList[i].count = this.navList[i].orderList.length;
+				}
+			},
+			extractErrorMessage(err, fallback) {
+				if (!err) return fallback;
+				if (typeof err === 'string') return err;
+				if (err._reason) return err._reason;
+				if (err.data && (err.data._reason || err.data.detail)) return err.data._reason || err.data.detail;
+				if (err.message) return err.message;
+				return fallback;
+			},
+			copyOrderNumber(orderNumber) {
+				if (!orderNumber) return;
+				uni.setClipboardData({
+					data: String(orderNumber),
+					success: function() {
+						uni.showToast({ title: '订单号已复制', icon: 'none' });
+					}
+				});
+			},
+			openVerifyCodeModal(item) {
+				if (!item || !item.verify_code) return;
+				this.codeModalOrder = item;
+				this.codeModalVisible = true;
+			},
+			closeVerifyCodeModal() {
+				this.codeModalVisible = false;
+				this.codeModalOrder = null;
+			},
+			goQuickReview(item) {
+				if (!item || !item.object_id) return;
+				uni.navigateTo({ url: '/pages/my/reviews?order_id=' + encodeURIComponent(item.object_id) });
 			},
 			toggleOrderDetails(item) {
 				item.expanded = !item.expanded;
@@ -905,15 +1006,17 @@
 							if (item.order_status !== 0 || !item.end_time) continue;
 							var left = item.end_time * 1000 - now;
 							var text;
-							if (left <= 0) {
+							var expired = left <= 0;
+							if (expired) {
 								text = '已超时';
 							} else {
 								var mm = Math.floor(left / 60000);
 								var ss = Math.floor((left % 60000) / 1000);
 								text = '剩余 ' + mm + ' 分 ' + (ss < 10 ? '0' : '') + ss + ' 秒';
 							}
-							if (item.countdownText !== text) {
+							if (item.countdownText !== text || item.isExpiredUnpaid !== expired) {
 								item.countdownText = text;
+								item.isExpiredUnpaid = expired;
 								updated = true;
 							}
 						}
@@ -938,6 +1041,11 @@
 				// TODO: 分页加载
 			},
 			goPay(item) {
+				if (item && item.isExpiredUnpaid) {
+					uni.showToast({ title: '订单已超时，正在刷新状态', icon: 'none' });
+					this.refreshData();
+					return;
+				}
 				var url = '/pages/order/payment?parent_sn=' + encodeURIComponent(item.order_number) + '&entry=2&data=' + encodeURIComponent(JSON.stringify(item));
 				uni.redirectTo({ url: url });
 			},
@@ -961,22 +1069,30 @@
 						uni.showLoading({ title: '请稍后' });
 						AUTH.cancelOrder(self.token, { order_number: item.order_number }).then(function(res) {
 							uni.hideLoading();
-							if (!res) return;
+							if (!res || (res._status !== undefined && res._status !== 0)) {
+								uni.showToast({ title: self.extractErrorMessage(res, '取消订单失败'), icon: 'none' });
+								return;
+							}
 							item.order_status = 8;
+							item.deletable = true;
+							item.refundable = false;
+							item.countdownText = '';
+							item.isExpiredUnpaid = false;
 							var stateResult = self.orderStateExp(item);
-							var stateTip = stateResult.stateTip;
-							item.stateTip = stateTip;
+							item.stateTip = stateResult.stateTip;
 							item.stateTipColor = stateResult.stateTipColor;
 							item.statusClass = self.getOrderStatusClass(item);
-							// 移动到已失效
-							var currentList = self.navList[self.tabCurrentIndex].orderList;
-							var idx = currentList.findIndex(function(o) { return o.order_number === item.order_number; });
-							if (idx !== -1) currentList.splice(idx, 1);
-							self.navList[4].orderList.push(item);
-							self.navList[4].count = self.navList[4].orderList.length;
-							self.navList[1].count = self.navList[1].orderList.length;
-						}).catch(function() {
+							// 从待付款移出，保留在全部中并加入已失效
+							var unpaidIdx = self.navList[1].orderList.findIndex(function(o) { return o.order_number === item.order_number; });
+							if (unpaidIdx !== -1) self.navList[1].orderList.splice(unpaidIdx, 1);
+							var existsInInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
+							if (!existsInInvalid) self.navList[4].orderList.unshift(item);
+							self.syncTabCounts();
+							self.getUserInfo(true).catch(function() {});
+							uni.showToast({ title: '订单已取消', icon: 'none' });
+						}).catch(function(err) {
 							uni.hideLoading();
+							uni.showToast({ title: self.extractErrorMessage(err, '取消订单失败'), icon: 'none' });
 						});
 					}
 				});
@@ -991,16 +1107,20 @@
 						uni.showLoading({ title: '请稍后' });
 						AUTH.deleteOrder(self.token, { order_number: item.order_number }).then(function(res) {
 							uni.hideLoading();
-							if (!res) return;
-							var currentList = self.navList[self.tabCurrentIndex].orderList;
-							var idx = currentList.findIndex(function(o) { return o.order_number === item.order_number; });
-							if (idx !== -1) currentList.splice(idx, 1);
-							self.navList[0].count = self.navList[0].orderList.length;
-							if (self.navList[self.tabCurrentIndex]) {
-								self.navList[self.tabCurrentIndex].count = currentList.length;
+							if (!res || (res._status !== undefined && res._status !== 0)) {
+								uni.showToast({ title: self.extractErrorMessage(res, '删除订单失败'), icon: 'none' });
+								return;
 							}
-						}).catch(function() {
+							for (var i = 0; i < self.navList.length; i++) {
+								var list = self.navList[i].orderList;
+								var idx = list.findIndex(function(o) { return o.order_number === item.order_number; });
+								if (idx !== -1) list.splice(idx, 1);
+							}
+							self.syncTabCounts();
+							uni.showToast({ title: '记录已删除', icon: 'none' });
+						}).catch(function(err) {
 							uni.hideLoading();
+							uni.showToast({ title: self.extractErrorMessage(err, '删除订单失败'), icon: 'none' });
 						});
 					}
 				});
@@ -1054,19 +1174,31 @@
 							}
 							var refundResult = res.data || {};
 							item.order_status = refundResult.refund_status === 'SUCCESS' ? 6 : 10;
+							item.refundable = false;
+							item.canPerlerUpgrade = false;
+							item.canShowVerifyCode = false;
+							item.deletable = false;
 							var stateResult = self.orderStateExp(item);
-							var stateTip = stateResult.stateTip;
-							var stateTipColor = stateResult.stateTipColor;
-							item.stateTip = stateTip;
-							item.stateTipColor = stateTipColor;
+							item.stateTip = stateResult.stateTip;
+							item.stateTipColor = stateResult.stateTipColor;
 							item.statusClass = self.getOrderStatusClass(item);
+							// 从待使用/已完成移至已失效，保留在全部中
+							[2, 3].forEach(function(tabIdx) {
+								var list = self.navList[tabIdx].orderList;
+								var idx = list.findIndex(function(o) { return o.order_number === item.order_number; });
+								if (idx !== -1) list.splice(idx, 1);
+							});
+							var existsInInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
+							if (!existsInInvalid) self.navList[4].orderList.unshift(item);
+							self.syncTabCounts();
+							self.getUserInfo(true).catch(function() {});
 							uni.showToast({
 								title: refundResult.message || '退款申请已提交',
 								icon: 'none'
 							});
 						}).catch(function(err) {
 							uni.hideLoading();
-							uni.showToast({ title: (err && err._reason) || '退款失败', icon: 'none' });
+							uni.showToast({ title: self.extractErrorMessage(err, '退款失败'), icon: 'none' });
 						});
 					}
 				});
@@ -1498,6 +1630,11 @@ page {
 	box-shadow: 0 5rpx 16rpx rgba(51, 45, 40, 0.05);
 }
 
+.order-card.is-highlighted {
+	border-color: #C96B3F;
+	box-shadow: 0 8rpx 22rpx rgba(201, 107, 63, 0.14);
+}
+
 .card-header {
 	padding: 22rpx 22rpx 18rpx;
 	border-bottom: 0;
@@ -1530,13 +1667,29 @@ page {
 	color: #332D28;
 }
 
+.card-header .header-left .order-info .order-number-row {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+
 .card-header .header-left .order-info .order-number {
-	max-width: 390rpx;
+	max-width: 340rpx;
 	font-size: 19rpx;
 	color: #9B938C;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.copy-chip {
+	flex-shrink: 0;
+	padding: 2rpx 10rpx;
+	border-radius: 6rpx;
+	background: #F4EFE9;
+	color: #6E655D;
+	font-size: 18rpx;
+	line-height: 1.4;
 }
 
 .card-header .status-badge {
@@ -1822,6 +1975,22 @@ page {
 	background: #C96B3F;
 }
 
+.action-section .btn-pay.btn-disabled {
+	background: #C7C0B8;
+}
+
+.action-section .btn-code {
+	background: #EAF4EC;
+	border: 1rpx solid #4E7754;
+	color: #4E7754;
+}
+
+.action-section .btn-review {
+	background: #FFF6EE;
+	border: 1rpx solid #E2B89B;
+	color: #A6522C;
+}
+
 .action-section .btn-perler {
 	background: #4E7754;
 }
@@ -1830,6 +1999,80 @@ page {
 	border: 1rpx solid #C96B3F;
 	background: #FFFFFF;
 	color: #C96B3F;
+}
+
+.code-modal-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 999;
+	background: rgba(51, 45, 40, 0.52);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 40rpx;
+}
+
+.code-modal-card {
+	width: 100%;
+	max-width: 560rpx;
+	padding: 40rpx 32rpx 32rpx;
+	border-radius: 20rpx;
+	background: #FFFCF7;
+	border: 1rpx solid #E8E3DD;
+	text-align: center;
+}
+
+.code-modal-title {
+	display: block;
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #332D28;
+}
+
+.code-modal-sub {
+	display: block;
+	margin-top: 10rpx;
+	font-size: 23rpx;
+	color: #8B8178;
+}
+
+.code-modal-digits {
+	margin: 28rpx 0 20rpx;
+	padding: 24rpx 16rpx;
+	border-radius: 14rpx;
+	background: #FFF5EC;
+	border: 1rpx dashed #E2B89B;
+}
+
+.code-modal-value {
+	font-size: 56rpx;
+	font-weight: 700;
+	letter-spacing: 12rpx;
+	color: #C96B3F;
+}
+
+.code-modal-meta {
+	display: block;
+	font-size: 21rpx;
+	color: #9B938C;
+	margin-bottom: 24rpx;
+	word-break: break-all;
+}
+
+.code-modal-close {
+	width: 100%;
+	height: 76rpx;
+	line-height: 76rpx;
+	border-radius: 12rpx;
+	background: #C96B3F;
+	color: #FFFFFF;
+	font-size: 27rpx;
+	font-weight: 600;
+	border: none;
+	&::after { border: none; }
 }
 
 .empty-state {

@@ -1,7 +1,5 @@
 <template>
   <view class="page">
-    <view class="status-bar-placeholder"></view>
-
     <!-- 店铺头部 -->
     <view class="shop-header">
       <view class="shop-logo">
@@ -1070,6 +1068,14 @@ export default {
           this.submitting = false;
           return;
         }
+        if (res._status !== undefined && res._status !== 0) {
+          uni.showToast({ title: res._reason || '创建订单失败', icon: 'none' });
+          return;
+        }
+        if (!res.data || !res.data.order_number) {
+          uni.showToast({ title: '创建订单失败，请重试', icon: 'none' });
+          return;
+        }
 
         if (res.data && res.data._amount_mismatch) {
           console.warn('金额不一致:', '前端预估=', res.data._expected_amount, '后端实际=', res.data._actual_amount);
@@ -1083,14 +1089,14 @@ export default {
         }
 
         const orderNumber = res.data.order_number;
-        const payAmount = res.data.pay_amount || 0;
 
         uni.redirectTo({
           url: `/pages/order/payment?parent_sn=${orderNumber}&entry=1&data=${encodeURIComponent(JSON.stringify(res.data))}`
         });
       } catch (e) {
         console.error('submit order error:', e);
-        uni.showToast({ title: '创建订单失败', icon: 'none' });
+        const msg = (e && (e._reason || (e.data && (e.data._reason || e.data.detail)) || e.message)) || '创建订单失败';
+        uni.showToast({ title: msg, icon: 'none' });
       } finally {
         this.submitting = false;
       }
@@ -1100,26 +1106,21 @@ export default {
 </script>
 
 <style lang="scss">
-$page-color: #FFF8F0;
-$primary: #FF8C42;
-$gold: #FFB933;
-$dark: #5C4B3A;
-$gray: #A08B7A;
-$light-gray: #F0E6D8;
+$page-color: #F7F5F1;
+$primary: #C96B3F;
+$gold: #D99028;
+$dark: #332D28;
+$gray: #8B8178;
+$light-gray: #EAE5DF;
 
 page {
   background: $page-color;
-  padding-bottom: 120rpx;
+  padding-bottom: calc(130rpx + env(safe-area-inset-bottom));
 }
 
 .page {
   min-height: 100vh;
   background: $page-color;
-}
-
-.status-bar-placeholder {
-  height: 88rpx;
-  background: linear-gradient(180deg, #FFF0E0 0%, #FFF5EC 100%);
 }
 
 // 店铺头部
@@ -1739,13 +1740,12 @@ page {
     }
   }
   .submit-btn {
-    background: linear-gradient(135deg, #FF8C42, #FFB5A7);
+    background: #C96B3F;
     color: #fff;
-    font-size: 30rpx;
+    font-size: 29rpx;
     font-weight: bold;
-    padding: 20rpx 60rpx;
-    border-radius: 50rpx;
-    box-shadow: 0 8rpx 24rpx rgba(255,100,66,0.3);
+    padding: 20rpx 54rpx;
+    border-radius: 14rpx;
     &.btn-disabled { opacity: 0.6; }
     &:active { transform: scale(0.98); }
   }

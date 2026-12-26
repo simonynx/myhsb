@@ -1,12 +1,5 @@
 <template>
     <view class="page">
-        <view class="status-bar-placeholder"></view>
-
-        <view class="nav-bar">
-            <text class="nav-back yticon icon-fanhui" @click="goBack"></text>
-            <text class="nav-title">订单支付</text>
-        </view>
-
         <!-- 超时 -->
         <view class="overtime-section" v-if="overtime">
             <view class="overtime-icon">⏰</view>
@@ -27,7 +20,7 @@
                 <view class="order-no">订单号 {{ order.order_number }}</view>
                 <view class="order-info" v-if="order.order_type === 4">
                     <text class="info-tag">线下消费</text>
-                    <text class="info-text">{{ (order.goodsInfo && order.goodsInfo.room_name) }} · {{ (order.goodsInfo && order.goodsInfo.duration) }}小时 · {{ order.goodsInfo && order.goodsInfo.user_count }}人</text>
+                    <text class="info-text">{{ (order.goodsInfo && order.goodsInfo.room_name) }} · {{ (order.goodsInfo && (order.goodsInfo.duration_label || ((order.goodsInfo.duration || 0) + '小时'))) }} · {{ order.goodsInfo && order.goodsInfo.user_count }}人</text>
                 </view>
                 <view class="order-info" v-if="order.order_type === 7">
                     <text class="info-tag">卡包</text>
@@ -150,6 +143,7 @@
                             type="number"
                             v-model="pointsInput"
                             :placeholder="'输入 ' + pointsStep + ' 的整数倍积分'"
+                            @blur="onPointsInputBlur"
                         />
                         <view class="points-button secondary" @click="applyPoints">按此抵扣</view>
                         <view class="points-clear" v-if="appliedPoints > 0" @click="clearPoints">不使用</view>
@@ -175,7 +169,7 @@
                         </view>
                     </view>
                     <switch
-                        color="#FF6432"
+                        color="#4E7754"
                         :checked="useBalance"
                         :disabled="!canToggleBalance"
                         @change="onBalanceChange"
@@ -215,10 +209,13 @@
             <!-- 底部栏 -->
             <view class="bottom-bar">
                 <view class="bottom-info">
-                    <text class="bottom-label">{{ bottomPaymentLabel }}</text>
-                    <text class="bottom-price">¥{{ formatMoney(bottomPayAmount) }}</text>
+                    <view class="bottom-amount-line">
+                        <text class="bottom-label">{{ bottomPaymentLabel }}</text>
+                        <text class="bottom-price">¥{{ formatMoney(bottomPayAmount) }}</text>
+                    </view>
+                    <text class="bottom-sub" v-if="balanceDeductAmount > 0 && channelPayAmount > 0">余额已抵 ¥{{ formatMoney(balanceDeductAmount) }}</text>
                 </view>
-                <view class="pay-btn" :class="paying ? 'disabled' : ''" @click="doPay">
+                <view class="pay-btn" :class="paying || overtime ? 'disabled' : ''" @click="doPay">
                     <text v-if="!paying">{{ payButtonText }}</text>
                     <text v-else>支付中...</text>
                 </view>
@@ -1017,7 +1014,31 @@ export default {
             this.useBalance = !!(event && event.detail && event.detail.value);
         },
         
+        extractErrorMessage(err, fallback) {
+            if (!err) return fallback;
+            if (typeof err === 'string') return err;
+            if (err._reason) return err._reason;
+            if (err.data && (err.data._reason || err.data.detail)) {
+                return err.data._reason || err.data.detail;
+            }
+            if (err.message) return err.message;
+            return fallback;
+        },
+
+        onPointsInputBlur() {
+            if (!this.isOfflinePending || this.updatingCoupon) return;
+            const raw = String(this.pointsInput || '').trim();
+            const entered = raw ? Number(raw) : 0;
+            if (Number.isInteger(entered) && entered >= 0 && entered !== this.appliedPoints) {
+                this.applyPoints('offline_payment_blur');
+            }
+        },
+
         doPay() {
+            if (this.overtime) {
+                uni.showToast({ title: '订单已超时，请重新下单', icon: 'none' });
+                return;
+            }
             if (this.paying || this.updatingCoupon) {
                 if (this.updatingCoupon) {
                     uni.showToast({ title: '优惠金额更新中，请稍候', icon: 'none' });
@@ -1039,6 +1060,10 @@ export default {
                 }).then(res => {
                     uni.hideLoading();
                     this.paying = false;
+                    if (!res || (res._status !== undefined && res._status !== 0)) {
+                        uni.showToast({ title: this.extractErrorMessage(res, '支付失败'), icon: 'none' });
+                        return;
+                    }
                     uni.showToast({ title: '支付成功', icon: 'success' });
                     this.getUserInfo();
                     // 后台验证发起重新获取用户信息
@@ -1047,8 +1072,7 @@ export default {
                 }).catch((err) => {
                     uni.hideLoading();
                     this.paying = false;
-                    const msg = err && err.message ? err.message : (err || '支付失败');
-                    uni.showToast({ title: msg, icon: 'none' });
+                    uni.showToast({ title: this.extractErrorMessage(err, '支付失败'), icon: 'none' });
                 });
             } else {
                 this.platformPay();
@@ -1056,6 +1080,10 @@ export default {
         },
 
         platformPay() {
+            if (this.overtime) {
+                uni.showToast({ title: '订单已超时，请重新下单', icon: 'none' });
+                return;
+            }
             uni.showLoading({ title: '调起支付...' });
             this.paying = true;
             AUTH.platformPay(this.token, {
@@ -1066,6 +1094,10 @@ export default {
                     uni.hideLoading();
                     this.paying = false;
                     if (!res) return;
+                    if (res._status !== undefined && res._status !== 0) {
+                        uni.showToast({ title: this.extractErrorMessage(res, '支付参数获取失败'), icon: 'none' });
+                        return;
+                    }
                     var payload = res.data || {};
                     if (payload.order) {
                         this.normalizeOrderGoodsInfo(payload.order);
@@ -1083,8 +1115,7 @@ export default {
                 .catch((err) => {
                     uni.hideLoading();
                     this.paying = false;
-                    var msg = (err && (err._reason || err.message)) || '支付参数获取失败';
-                    uni.showToast({ title: msg, icon: 'none' });
+                    uni.showToast({ title: this.extractErrorMessage(err, '支付参数获取失败'), icon: 'none' });
                 });
         },
 
@@ -1151,51 +1182,26 @@ export default {
 </script>
 
 <style lang="scss">
-$primary: #FF6432;
-$gold: #FFB933;
+$primary: #C96B3F;
+$primary-deep: #B65E3D;
+$sage: #4E7754;
+$gold: #D99028;
 $wechat: #07C160;
-$dark: #333;
-$gray: #999;
-$light-gray: #E8E8E8;
-$bg: #F5F6F7;
+$dark: #332D28;
+$gray: #8B8178;
+$light-gray: #EAE5DF;
+$bg: #F7F5F1;
 
 page {
     background: $bg;
     min-height: 100vh;
-    padding-bottom: 120rpx;
+    padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
 }
 
 .page {
     min-height: 100vh;
     background: $bg;
-}
-
-.status-bar-placeholder {
-    height: 88rpx;
-    background: #fff;
-}
-
-.nav-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    height: 88rpx;
-    background: #fff;
-    border-bottom: 1rpx solid $light-gray;
-
-    .nav-back {
-        position: absolute;
-        left: 30rpx;
-        font-size: 36rpx;
-        color: $dark;
-    }
-
-    .nav-title {
-        font-size: 32rpx;
-        font-weight: bold;
-        color: $dark;
-    }
+    padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
 }
 
 .overtime-section {
@@ -1219,22 +1225,21 @@ page {
 
 .amount-card {
     background: #fff;
-    padding: 60rpx 40rpx 50rpx;
+    padding: 48rpx 36rpx 40rpx;
     text-align: center;
-    border-radius: 0 0 40rpx 40rpx;
-    box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.05);
+    border-bottom: 1rpx solid $light-gray;
 
     .amount-label {
-        font-size: 28rpx;
+        font-size: 26rpx;
         color: $gray;
-        margin-bottom: 16rpx;
+        margin-bottom: 12rpx;
     }
 
     .amount-price {
         display: flex;
         align-items: baseline;
         justify-content: center;
-        margin-bottom: 16rpx;
+        margin-bottom: 14rpx;
 
         .yuan {
             font-size: 36rpx;
@@ -1244,7 +1249,7 @@ page {
         }
 
         .price {
-            font-size: 80rpx;
+            font-size: 76rpx;
             font-weight: bold;
             color: $primary;
             line-height: 1;
@@ -1252,7 +1257,7 @@ page {
     }
 
     .order-no {
-        font-size: 24rpx;
+        font-size: 23rpx;
         color: $gray;
     }
 
@@ -1261,14 +1266,15 @@ page {
         align-items: center;
         justify-content: center;
         gap: 12rpx;
-        margin-top: 20rpx;
+        margin-top: 18rpx;
 
         .info-tag {
-            background: #FFF0E6;
+            background: #FFF0E7;
             color: $primary;
             font-size: 22rpx;
-            padding: 4rpx 16rpx;
-            border-radius: 20rpx;
+            padding: 4rpx 14rpx;
+            border-radius: 8rpx;
+            font-weight: 600;
         }
 
         .info-text {
@@ -1281,14 +1287,15 @@ page {
 .order-detail-section {
     margin: 20rpx;
     background: #fff;
-    border-radius: 20rpx;
-    padding: 30rpx;
+    border-radius: 16rpx;
+    border: 1rpx solid #E8E3DD;
+    padding: 28rpx;
 
     .section-title {
         font-size: 28rpx;
         font-weight: bold;
         color: $dark;
-        margin-bottom: 20rpx;
+        margin-bottom: 18rpx;
     }
 
     .detail-row {
@@ -1314,7 +1321,7 @@ page {
         }
 
         &.discount .detail-value {
-            color: #52C41A;
+            color: $sage;
         }
     }
 }
@@ -1322,8 +1329,9 @@ page {
 .coupon-section {
     margin: 20rpx;
     background: #fff;
-    border-radius: 20rpx;
-    padding: 30rpx;
+    border-radius: 16rpx;
+    border: 1rpx solid #E8E3DD;
+    padding: 28rpx;
 
     .section-title {
         font-size: 28rpx;
@@ -1463,8 +1471,9 @@ page {
 .points-section {
     margin: 20rpx;
     background: #fff;
-    border-radius: 20rpx;
-    padding: 30rpx;
+    border-radius: 16rpx;
+    border: 1rpx solid #E8E3DD;
+    padding: 28rpx;
 
     .points-heading {
         display: flex;
@@ -1580,8 +1589,9 @@ page {
 .pay-section {
     margin: 20rpx;
     background: #fff;
-    border-radius: 20rpx;
-    padding: 30rpx;
+    border-radius: 16rpx;
+    border: 1rpx solid #E8E3DD;
+    padding: 28rpx;
 
     .section-title {
         font-size: 28rpx;
@@ -1707,44 +1717,58 @@ page {
     left: 0;
     right: 0;
     bottom: 0;
-    height: 100rpx;
+    min-height: 100rpx;
     background: #fff;
+    border-top: 1rpx solid $light-gray;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 30rpx;
-    box-shadow: 0 -2rpx 10rpx rgba(0,0,0,0.05);
+    gap: 20rpx;
+    padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
+    box-shadow: 0 -4rpx 16rpx rgba(51, 45, 40, 0.05);
     z-index: 900;
 
     .bottom-info {
         display: flex;
-        align-items: baseline;
+        flex-direction: column;
+        justify-content: center;
         flex: 1;
         min-width: 0;
 
-        .bottom-label { font-size: 26rpx; color: $gray; }
+        .bottom-amount-line {
+            display: flex;
+            align-items: baseline;
+        }
+
+        .bottom-label { font-size: 25rpx; color: $gray; }
         .bottom-price {
-            font-size: 44rpx;
+            font-size: 42rpx;
             font-weight: bold;
             color: $primary;
             margin-left: 8rpx;
         }
+        .bottom-sub {
+            font-size: 21rpx;
+            color: $sage;
+            margin-top: 2rpx;
+        }
     }
 
     .pay-btn {
-        width: 280rpx;
+        min-width: 268rpx;
+        padding: 0 28rpx;
         flex-shrink: 0;
-        height: 80rpx;
+        height: 82rpx;
         background: $primary;
         color: #fff;
-        border-radius: 40rpx;
+        border-radius: 14rpx;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 28rpx;
         font-weight: bold;
 
-        &.disabled { background: #CCC; }
+        &.disabled { background: #CCC5BE; }
     }
 }
 

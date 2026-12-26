@@ -1392,26 +1392,43 @@ export default {
 
                 const res = await AUTH.checkout(this.token, param);
                 if (!res) {
-                    uni.hideLoading();
                     this.submitting = false;
                     return;
                 }
+                if (res._status !== undefined && res._status !== 0) {
+                    uni.showToast({ title: res._reason || '创建订单失败', icon: 'none' });
+                    return;
+                }
+                if (!res.data || !res.data.order_number) {
+                    uni.showToast({ title: '创建订单失败，请重试', icon: 'none' });
+                    return;
+                }
+
+                const orderNumber = res.data.order_number;
+                const paymentUrl = `/pages/order/payment?parent_sn=${orderNumber}&entry=1&data=${encodeURIComponent(JSON.stringify(res.data))}`;
 
                 // 交叉验证:前后端金额是否一致
                 if (res.data._amount_mismatch) {
                     console.warn('金额不一致:', '前端预估=', res.data._expected_amount, '后端实际=', res.data._actual_amount);
+                    const actualYuan = this.formatMoney(res.data._actual_amount !== undefined ? res.data._actual_amount : res.data.pay_amount);
+                    uni.showModal({
+                        title: '金额已按最新规则核定',
+                        content: '本单实际应付金额为 ¥' + actualYuan + '，请在支付页核对后完成支付。',
+                        showCancel: false,
+                        confirmText: '去支付',
+                        success: () => {
+                            uni.redirectTo({ url: paymentUrl });
+                        },
+                    });
+                    return;
                 }
 
-                const orderNumber = res.data.order_number;
-                const payAmount = res.data.pay_amount || 0;
-
                 // 有金额需支付,跳转支付页面(以后端返回的 pay_amount 为准)
-                uni.redirectTo({
-                    url: `/pages/order/payment?parent_sn=${orderNumber}&entry=1&data=${encodeURIComponent(JSON.stringify(res.data))}`
-                });
+                uni.redirectTo({ url: paymentUrl });
             } catch (e) {
                 console.error('submit order error:', e);
-                uni.showToast({ title: '创建订单失败', icon: 'none' });
+                const msg = (e && (e._reason || (e.data && (e.data._reason || e.data.detail)) || e.message)) || '创建订单失败';
+                uni.showToast({ title: msg, icon: 'none' });
             } finally {
                 this.submitting = false;
             }

@@ -57,9 +57,9 @@
 		{
 			"path": "pages/order/payment",
 			"style": {
-				"navigationBarTitleText": "支付",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarTitleText": "订单支付",
+				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
@@ -138,9 +138,9 @@
 		{
 			"path": "pages/pay/success/success",
 			"style": {
-				"navigationBarTitleText": "",
-				"navigationBarBackgroundColor": "#52C41A",
-				"navigationBarTextStyle": "white"
+				"navigationBarTitleText": "支付结果",
+				"navigationBarBackgroundColor": "#FAF7F0",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
@@ -238,8 +238,8 @@
 			"path": "pages/ticket/buy",
 			"style": {
 				"navigationBarTitleText": "购买门票",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
