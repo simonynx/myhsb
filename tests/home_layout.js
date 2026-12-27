@@ -19,6 +19,7 @@ const uni = {
 const context = {
   module: { exports: {} }, OFFPEAK: helperContext.module.exports, Date, Number, uni,
   AUTH: { trackEvent: () => Promise.resolve({}) },
+  THEME: { applyChromeTheme: () => {} }, FestivalDecor: {},
   mapState: () => ({}), mapActions: () => ({}), mapMutations: () => ({}),
 };
 const script = homepage.match(/<script>([\s\S]*?)<\/script>/)[1]

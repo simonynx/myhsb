@@ -1,9 +1,13 @@
 <template>
-    <view class="page">
+    <view :class="pageThemeClass">
         <!-- 顶部自定义导航栏（精确适配状态栏与胶囊） -->
         <view class="custom-nav-wrap" :style="navBarStyle">
             <text class="nav-title">预约包厢</text>
+            <text class="nav-festival-tag" v-if="isNewYearTheme">2027</text>
         </view>
+
+        <!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->
+        <festival-decor :theme="siteTheme" variant="header" />
 
         <!-- 周日历 -->
         <view class="week-strip">
@@ -255,11 +259,13 @@
 import { mapState, mapActions } from 'vuex';
 import AUTH from '../../../utils/auth.js';
 import OFFPEAK from '../../../utils/offpeak.js';
+import THEME from '../../../utils/theme.js';
 import times from '@/components/pretty-times/pretty-times.vue';
 import BookingPrice from '../../../components/booking-price/booking-price.vue';
+import FestivalDecor from '../../../components/festival-decor/festival-decor.vue';
 
 export default {
-    components: { times, BookingPrice },
+    components: { times, BookingPrice, FestivalDecor },
 
     data() {
         return {
@@ -288,7 +294,14 @@ export default {
     },
 
     computed: {
-        ...mapState(['hasLogin', 'token', 'userInfo', 'constance']),
+        ...mapState(['hasLogin', 'token', 'userInfo', 'constance', 'siteTheme']),
+        pageThemeClass() {
+            const cls = this.siteTheme && this.siteTheme.rootClass;
+            return cls ? ('page ' + cls) : 'page';
+        },
+        isNewYearTheme() {
+            return !!(this.siteTheme && this.siteTheme.key === 'new_year');
+        },
         currentHour() { return new Date().getHours(); },
         selectedDayInfo() {
             return this.weekDays[this.selectedDayIndex] || {};
@@ -417,6 +430,7 @@ export default {
     },
 
     onShow() {
+        this.syncThemeChrome();
         this.loadGroupCreateIntent();
         // pages.json 中预约已前移为第 2 个 tab（index 1）
         uni.removeTabBarBadge({ index: 1, fail: function() {} });
@@ -443,6 +457,9 @@ export default {
     },
 
     watch: {
+        siteTheme() {
+            this.syncThemeChrome();
+        },
         // constance 异步加载完成后补打日期标记和角标
         constance(value) {
             this.markPromoDays();
@@ -452,6 +469,15 @@ export default {
 
     methods: {
         ...mapActions(['loginAndRegister', 'getUserInfo']),
+
+        syncThemeChrome() {
+            if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+                THEME.applyChromeTheme(this.siteTheme, {
+                    setNavBar: true,
+                    defaultNavBar: { frontColor: '#000000', backgroundColor: '#FFFFFF' },
+                });
+            }
+        },
 
         initNavBar() {
             try {
@@ -1938,4 +1964,72 @@ page {
 .time-popup .panel-footer .pf-btn.group.disabled { background: #F4F2EF; color: #B4ACA4; border-color: #E2DDD6; }
 .time-popup .panel-footer .pf-btn.book { background: #E05A36; color: #FFF; border: 2rpx solid #221F1D; box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.14); }
 .time-popup .panel-footer .pf-btn.book.disabled { background: #D6CFC7; border-color: #C4BDB5; box-shadow: none; }
+
+/* ===== 2027 元旦新年红金皮肤 ===== */
+.custom-nav-wrap .nav-festival-tag {
+    margin-left: 10rpx;
+    padding: 2rpx 10rpx;
+    border-radius: 999rpx;
+    background: #F7D37A;
+    border: 2rpx solid #7A1418;
+    color: #7A1418;
+    font-size: 18rpx;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.page.theme-new-year {
+    background: #FFF8F3;
+}
+
+.page.theme-new-year .custom-nav-wrap {
+    background: linear-gradient(135deg, #B51D24 0%, #C82829 100%);
+    border-bottom-color: #F4C457;
+}
+
+.page.theme-new-year .custom-nav-wrap .nav-title {
+    color: #FFF6DF;
+}
+
+.page.theme-new-year .week-strip {
+    background: #FFFDF9;
+    border-bottom-color: #F2DFD6;
+}
+
+.page.theme-new-year .week-strip .day-item.active {
+    background: #FFF0EC;
+    border-color: #C82829;
+}
+
+.page.theme-new-year .week-strip .day-item.active .day-week,
+.page.theme-new-year .week-strip .day-item.active .day-date,
+.page.theme-new-year .filter-pill.active,
+.page.theme-new-year .card-price .price-yuan,
+.page.theme-new-year .card-price .price-num,
+.page.theme-new-year .card-price .discount-badge,
+.page.theme-new-year .time-popup .panel-footer .pf-info .pf-count {
+    color: #C82829;
+}
+
+.page.theme-new-year .week-strip .day-item.active .day-dot {
+    background: #C82829;
+}
+
+.page.theme-new-year .filter-pill.active {
+    background: #FFF0EC;
+    border-color: #C82829;
+}
+
+.page.theme-new-year .book-btn.ready {
+    background: #C82829;
+    border-color: #221F1D;
+}
+
+.page.theme-new-year .time-popup .panel-footer .pf-btn.book {
+    background: #C82829;
+}
+
+.page.theme-new-year .time-popup .panel-footer .pf-btn.book.disabled {
+    background: #D6CFC7;
+}
 </style>

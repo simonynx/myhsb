@@ -25,7 +25,7 @@ const bindings = {
   uni, GOODS_FULFILLMENT,
   AUTH: { trackEvent: event => { events.push(event); return Promise.resolve(); } },
   MALL_NAV: { openCardMall: () => navigation.push(['cardMall']) },
-  SUBSCRIPTION: {}, PLATFORM: {}, OFFPEAK: {},
+  SUBSCRIPTION: {}, PLATFORM: {}, OFFPEAK: {}, THEME: { applyChromeTheme: () => {} }, FestivalDecor: {},
   formatDate: () => '', formatDateTime: () => '',
   mapState: () => ({}), mapActions: () => ({}), mapMutations: () => ({}),
 };

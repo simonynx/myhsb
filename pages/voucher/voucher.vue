@@ -1,8 +1,13 @@
 <template>
-	<view class="page">
+	<view :class="pageThemeClass">
+		<!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->
+		<festival-decor :theme="siteTheme" variant="header" />
 		<view class="header">
 			<view class="header-copy">
-				<text class="header-title">福利社</text>
+				<view class="header-title-row">
+					<text class="header-title">福利社</text>
+					<text class="header-festival-pill" v-if="isNewYearTheme">2027 新年礼</text>
+				</view>
 				<text class="header-sub">领券 · 省钱卡 · 积分换好物</text>
 			</view>
 			<view class="header-actions">
@@ -158,10 +163,20 @@ import SUBSCRIPTION from '../../utils/subscription.js';
 import PRESENTATION from '../../utils/subscriptionPresentation.js';
 import MALL_NAV from '../../utils/mallNavigation.js';
 import LOYALTY from '../../utils/loyaltyPresentation.js';
+import THEME from '../../utils/theme.js';
+import FestivalDecor from '../../components/festival-decor/festival-decor.vue';
 
 export default {
+	components: { FestivalDecor },
 	computed: {
-		...mapState(['hasLogin', 'token', 'userInfo']),
+		...mapState(['hasLogin', 'token', 'userInfo', 'siteTheme']),
+		pageThemeClass() {
+			const cls = this.siteTheme && this.siteTheme.rootClass;
+			return cls ? ('page ' + cls) : 'page';
+		},
+		isNewYearTheme() {
+			return !!(this.siteTheme && this.siteTheme.key === 'new_year');
+		},
 		safeUserInfo() {
 			return this.userInfo || { points: 0, member_level: 0 };
 		},
@@ -284,7 +299,13 @@ export default {
 			subscriptionViewLastTrackedAt: 0,
 		};
 	},
+	watch: {
+		siteTheme() {
+			this.syncThemeChrome();
+		},
+	},
 	onShow() {
+		this.syncThemeChrome();
 		this.applyInitialTab();
 		this.refreshMall();
 	},
@@ -295,6 +316,14 @@ export default {
 	},
 	methods: {
 		...mapActions(['loginAndRegister', 'getUserInfo']),
+		syncThemeChrome() {
+			if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+				THEME.applyChromeTheme(this.siteTheme, {
+					setNavBar: true,
+					defaultNavBar: { frontColor: '#000000', backgroundColor: '#F8F6F2' },
+				});
+			}
+		},
 		async refreshMall() {
 			if (this.token) {
 				await this.getUserInfo(true).catch(() => {});
@@ -653,4 +682,28 @@ export default {
 .supply-note { display: block; margin-top: 4rpx; font-size: 23rpx; color: #7D746D; line-height: 1.45; }
 .supply-cta { flex-shrink: 0; font-size: 24rpx; font-weight: 700; color: #E05A36; }
 .scroll-end { height: 36rpx; }
+
+/* ===== 2027 元旦新年红金皮肤 ===== */
+.header-title-row { display: flex; align-items: center; gap: 10rpx; }
+.header-festival-pill { padding: 3rpx 12rpx; border-radius: 999rpx; background: #C82829; border: 2rpx solid #F4C457; color: #FFF4CF; font-size: 19rpx; font-weight: 800; line-height: 1.3; }
+.page.theme-new-year { background: #FFF8F3; }
+.page.theme-new-year .header-chip { background: #FFFDF8; border-color: #C82829; color: #9E1B20; }
+.page.theme-new-year .block-badge,
+.page.theme-new-year .mini-claim-btn,
+.page.theme-new-year .buy-btn,
+.page.theme-new-year .mall-retry { background: #C82829; }
+.page.theme-new-year .mini-claim-btn.disabled { background: #DCD6CE; color: #7D746D; }
+.page.theme-new-year .buy-btn.unavailable { background: #E5DED6; color: #72665B; }
+.page.theme-new-year .block-more,
+.page.theme-new-year .mini-coupon-val,
+.page.theme-new-year .coupon-empty-link,
+.page.theme-new-year .loyalty-balance,
+.page.theme-new-year .subscription-tab.active,
+.page.theme-new-year .sub-card-price,
+.page.theme-new-year .preview-price,
+.page.theme-new-year .supply-cta { color: #C82829; }
+.page.theme-new-year .mini-coupon-left { background: #FFF0EC; border-right-color: #E7A79E; }
+.page.theme-new-year .subscription-tabs { background: #F4E6DF; }
+.page.theme-new-year .sub-card-item { box-shadow: 4rpx 4rpx 0 rgba(184, 26, 34, 0.12); }
+.page.theme-new-year .sub-card-type.hall { background: #FFF0EC; color: #C82829; }
 </style>

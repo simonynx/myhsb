@@ -41,7 +41,7 @@ const AUTH = {
 };
 const bindings = {
   AUTH, SUBSCRIPTION, MALL_NAV, uni, COUPON: { normalizeCoupons: list => list },
-  PRESENTATION: {}, OFFPEAK: {}, PLATFORM: {}, formatDate: () => '',
+  PRESENTATION: {}, OFFPEAK: {}, PLATFORM: {}, THEME: { applyChromeTheme: () => {} }, FestivalDecor: {}, formatDate: () => '',
   mapState: () => ({}), mapActions: () => ({}), mapMutations: () => ({}),
 };
 const pages = Object.fromEntries(Object.entries(files).map(([name, file]) => [name, load(file, bindings)]));

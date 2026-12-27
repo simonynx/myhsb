@@ -2,6 +2,7 @@ import Vue from 'vue';
 import Vuex from 'vuex';
 import AUTH from '../utils/auth.js';
 import PLATFORM from '../common/platform.js';
+import THEME from '../utils/theme.js';
 
 Vue.use(Vuex);
 
@@ -14,6 +15,7 @@ const store = new Vuex.Store({
     userInfo: null,
     constance: null,
     constanceLoadedAt: 0,
+    siteTheme: THEME.loadCachedTheme(),
     isUniverifyLogin: false,
     loginProvider: '',
     token: null,
@@ -62,6 +64,10 @@ const store = new Vuex.Store({
     setConstanceInfo(state, payload) {
       state.constance = payload;
       state.constanceLoadedAt = Date.now();
+      const nextTheme = THEME.resolveThemeFromConstance(payload);
+      state.siteTheme = nextTheme;
+      THEME.saveCachedTheme(nextTheme);
+      THEME.applyChromeTheme(nextTheme);
     },
     updateUserInfo(state, userInfo) {
       if (!state.userInfo) state.userInfo = {};

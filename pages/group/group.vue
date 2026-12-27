@@ -1,5 +1,5 @@
 <template>
-    <view class="container">
+    <view :class="pageThemeClass">
         <!-- 顶部导航 -->
         <view class="header">
             <text class="header-emblem">🎮</text>
@@ -7,7 +7,11 @@
                 <text class="header-title">找搭子开黑</text>
                 <text class="header-sub">一个人也不尴尬 · 缺队友来凑一桌</text>
             </view>
+            <text class="header-festival-tag" v-if="isNewYearTheme">2027 新年</text>
         </view>
+
+        <!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->
+        <festival-decor :theme="siteTheme" variant="header" />
 
         <!-- 日期筛选 -->
         <view class="date-bar">
@@ -166,9 +170,12 @@
 import { mapState } from 'vuex';
 import AUTH from '../../utils/auth.js';
 import OFFPEAK from '../../utils/offpeak.js';
+import THEME from '../../utils/theme.js';
+import FestivalDecor from '../../components/festival-decor/festival-decor.vue';
 import { parseDateTime, toTimestamp } from '../../common/util.js';
 
 export default {
+    components: { FestivalDecor },
     data() {
         return {
             weekDays: [],
@@ -212,7 +219,14 @@ export default {
     },
 
     computed: {
-        ...mapState(['token', 'userInfo']),
+        ...mapState(['token', 'userInfo', 'siteTheme']),
+        pageThemeClass() {
+            const cls = this.siteTheme && this.siteTheme.rootClass;
+            return cls ? ('container ' + cls) : 'container';
+        },
+        isNewYearTheme() {
+            return !!(this.siteTheme && this.siteTheme.key === 'new_year');
+        },
         currentDate() {
             return this.weekDays[this.selectedDayIndex] ? this.weekDays[this.selectedDayIndex].date : '';
         },
@@ -307,7 +321,14 @@ export default {
         this.ensureWeekDays();
     },
 
+    watch: {
+        siteTheme() {
+            this.syncThemeChrome();
+        },
+    },
+
     onShow() {
+        this.syncThemeChrome();
         this.trackSquareView();
         this.ensureWeekDays();
         if (this.weekDays.length > 0) {
@@ -332,6 +353,15 @@ export default {
     },
 
     methods: {
+        syncThemeChrome() {
+            if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+                THEME.applyChromeTheme(this.siteTheme, {
+                    setNavBar: true,
+                    defaultNavBar: { frontColor: '#ffffff', backgroundColor: '#2D8A74' },
+                });
+            }
+        },
+
         ensureWeekDays() {
             if (this.weekDays.length === 0) {
                 this.buildWeekDays();
@@ -1436,5 +1466,67 @@ $cream: #F8F6F2;
         color: $gray;
         letter-spacing: 2rpx;
     }
+}
+
+/* ===== 2027 元旦新年红金皮肤 ===== */
+.header-festival-tag {
+    margin-left: auto;
+    flex-shrink: 0;
+    padding: 5rpx 14rpx;
+    border-radius: 999rpx;
+    background: #F7D37A;
+    border: 2rpx solid #7A1418;
+    color: #7A1418;
+    font-size: 20rpx;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.container.theme-new-year {
+    background: #FFF8F3;
+}
+
+.container.theme-new-year .header {
+    background: linear-gradient(135deg, #B51D24 0%, #C82829 65%, #D93832 100%);
+}
+
+.container.theme-new-year .header .header-emblem {
+    background: rgba(247, 211, 122, 0.22);
+    border-color: #F7D37A;
+}
+
+.container.theme-new-year .date-bar {
+    background: #FFFDF9;
+    border-bottom-color: #F2DFD6;
+}
+
+.container.theme-new-year .date-pill.active {
+    background: #FFF0EC;
+    border-color: #C82829;
+}
+
+.container.theme-new-year .date-pill.active .pill-week,
+.container.theme-new-year .date-pill.active .pill-date,
+.container.theme-new-year .date-pill.active .pill-all-text,
+.container.theme-new-year .filter-pill.active,
+.container.theme-new-year .price-num,
+.container.theme-new-year .progress-text.urgent,
+.container.theme-new-year .starter-action {
+    color: #C82829;
+}
+
+.container.theme-new-year .filter-pill.active {
+    background: #FFF0EC;
+    border-color: #C82829;
+}
+
+.container.theme-new-year .progress-fill,
+.container.theme-new-year .empty-btn {
+    background: #C82829;
+}
+
+.container.theme-new-year .summary-pill {
+    background: #FFF0EC;
+    border-color: #E7B3A9;
 }
 </style>

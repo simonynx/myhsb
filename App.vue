@@ -7,6 +7,7 @@
 		mapState,
 	} from 'vuex';
 	import AUTH from './utils/auth.js';
+	import THEME from './utils/theme.js';
 	export default {
 		methods: {
 			...mapActions(['loginAndRegister', 'getConstanceInfo', 'getUserInfo']),
@@ -120,6 +121,9 @@
 				// #ifdef MP-TOUTIAO
 				platform = 'toutiao';
 				// #endif
+				if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+					THEME.applyChromeTheme(this.$store && this.$store.state && this.$store.state.siteTheme);
+				}
 				this.getConstanceInfo().catch(function() {});
 				try {
 					var token = uni.getStorageSync('token');
@@ -140,6 +144,10 @@
 				this.trackMarketingEvent('launch', options, { platform: platform, _delay_ms: 2000 });
 			},
 		onShow: function(options) {
+			if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+				THEME.applyChromeTheme(this.$store && this.$store.state && this.$store.state.siteTheme);
+			}
+			this.getConstanceInfo().catch(function() {});
 			this.handleSharedTicketLaunch(options);
 			this.handleOrderQrLaunch(options);
 			var now = Date.now();

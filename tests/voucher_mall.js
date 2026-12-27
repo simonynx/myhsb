@@ -25,6 +25,7 @@ let coupons = () => Promise.resolve({ _status: 0, data: [] });
 const AUTH = { getSubscriptionCards: () => subscriptions(), getGoodsList: () => goods(), getCouponList: () => coupons(), receiveCoupon: () => Promise.resolve({ _status: 0, data: {} }), trackEvent: () => Promise.resolve({}) };
 const source = fs.readFileSync(path.join(__dirname, '../pages/voucher/voucher.vue'), 'utf8');
 const context = { module: { exports: {} }, Date, Number, COUPON, SUBSCRIPTION, PRESENTATION, LOYALTY, MALL_NAV, AUTH, uni,
+  THEME: { applyChromeTheme: () => {} }, FestivalDecor: {},
   mapState: () => ({}), mapActions: () => ({}) };
 vm.runInNewContext(source.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replace(/^import .*$/mg, '').replace('export default', 'module.exports ='), context);

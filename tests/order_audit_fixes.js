@@ -445,6 +445,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
       setUnauthorizedHandler: cb => { appUnauthorizedCb = cb; },
       trackEvent: () => Promise.resolve(),
     },
+    THEME: { applyChromeTheme: () => {} },
     require: () => ({ getLaunchQuery: opts => (opts && opts.query) || {}, getPlatform: () => 'weixin' }),
     setTimeout: fn => appTimers.push(fn),
     mapActions: () => ({}), mapState: () => ({}),
@@ -489,7 +490,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
       AUTH: { trackEvent: () => Promise.resolve() },
       OFFPEAK,
       ROOM_DESC: { parseContent: () => ({ sections: [], legacyHtml: '' }) },
-      times: {}, BookingPrice: {},
+      times: {}, BookingPrice: {}, THEME: { applyChromeTheme: () => {} }, FestivalDecor: {},
       mapState: () => ({}), mapActions: () => ({}),
     });
     const roomObj = Object.assign({}, sampleRoom);
@@ -551,7 +552,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
   // appoint.vue filter tabs + device/scene filters + preferredRoomId promo pin
   const appointComp = loadModule('pages/tabBar/appoint/appoint.vue', {
-    uni: uniMock, AUTH: {}, OFFPEAK, times: {}, BookingPrice: {},
+    uni: uniMock, AUTH: {}, OFFPEAK, times: {}, BookingPrice: {}, THEME: { applyChromeTheme: () => {} }, FestivalDecor: {},
     mapState: () => ({}), mapActions: () => ({}),
   });
   const apVm = makeVm(appointComp, {

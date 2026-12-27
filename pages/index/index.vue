@@ -1,5 +1,5 @@
 <template>
-	<view class="page-wrapper">
+	<view :class="pageThemeClass">
 		<!-- 只有大图活动才使用强曝光弹窗 -->
 		<view class="marketing-popup" v-if="activeBanner" @tap="closeBanner">
 			<view class="marketing-panel" @tap.stop>
@@ -61,7 +61,11 @@
 
 		<view class="home-navbar" :style="homeNavbarStyle">
 			<text class="home-navbar-name">{{ storeNameText }}</text>
+			<text class="home-navbar-festival" v-if="isNewYearTheme">2027 新年</text>
 		</view>
+
+		<!-- 节日限定挂饰与新年横幅（非节日窗口自动隐藏） -->
+		<festival-decor :theme="siteTheme" variant="banner" @action="goFestivalAction" />
 
 		<!-- 真实门店首屏 -->
 		<view :class="heroClass">
@@ -268,10 +272,20 @@
 	import AUTH from '../../utils/auth.js'
 	import OFFPEAK from '../../utils/offpeak.js'
 	import MALL_NAV from '../../utils/mallNavigation.js'
+	import THEME from '../../utils/theme.js'
+	import FestivalDecor from '../../components/festival-decor/festival-decor.vue'
 	import { mapState, mapActions, mapMutations } from 'vuex';
 	export default {
+		components: { FestivalDecor },
 		computed: {
-			...mapState(['hasLogin', 'constance', 'token', 'pending_invite_code']),
+			...mapState(['hasLogin', 'constance', 'token', 'pending_invite_code', 'siteTheme']),
+			pageThemeClass() {
+				const cls = this.siteTheme && this.siteTheme.rootClass;
+				return cls ? ('page-wrapper ' + cls) : 'page-wrapper';
+			},
+			isNewYearTheme() {
+				return !!(this.siteTheme && this.siteTheme.key === 'new_year');
+			},
 			ticketPriceFen() {
 				const price = this.constance && this.constance.ticket_price_per_person;
 				return price ? parseInt(price) : 3800;
@@ -493,6 +507,9 @@
 			},
 		},
 		watch: {
+			siteTheme() {
+				this.syncThemeChrome();
+			},
 			constance(value) {
 				if (value) {
 
@@ -572,6 +589,7 @@
 			};
 		},
 		onShow() {
+			this.syncThemeChrome();
 			this.startStoreClock();
 
 			this.loadPromoRooms();
@@ -658,6 +676,27 @@
 		methods: {
 			...mapActions(['loginAndRegister', 'getConstanceInfo', 'getReviewList']),
 			...mapMutations(['setPendingInviteCode']),
+			syncThemeChrome() {
+				if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+					THEME.applyChromeTheme(this.siteTheme, {
+						setNavBar: true,
+						defaultNavBar: { frontColor: '#000000', backgroundColor: '#F8F6F2' },
+					});
+				}
+			},
+			goFestivalAction() {
+				const path = (this.siteTheme && this.siteTheme.ctaPath) || '/pages/tabBar/appoint/appoint';
+				if (path === '/pages/tabBar/appoint/appoint') {
+					this.goToReserve();
+					return;
+				}
+				uni.switchTab({
+					url: path,
+					fail: () => {
+						uni.navigateTo({ url: path, fail: () => this.goToReserve() });
+					},
+				});
+			},
 				initHomeNavbar() {
 					try {
 						const info = uni.getSystemInfoSync();
@@ -2587,5 +2626,83 @@ page {
 	.social-title { font-size: 27rpx; }
 	.service-row { flex-wrap: wrap; }
 	.service-action { margin-left: 72rpx; }
+}
+
+/* ===== 2027 元旦新年红金皮肤 ===== */
+.home-navbar-festival {
+	margin-left: 12rpx;
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: #F7D37A;
+	border: 2rpx solid #7A1418;
+	color: #7A1418;
+	font-size: 19rpx;
+	font-weight: 800;
+	line-height: 1.3;
+	flex-shrink: 0;
+}
+
+.page-wrapper.theme-new-year {
+	background: #FFF8F3;
+}
+
+.page-wrapper.theme-new-year .home-navbar {
+	background: linear-gradient(135deg, #B51D24 0%, #C82829 65%, #D63932 100%);
+}
+
+.page-wrapper.theme-new-year .home-navbar-name {
+	color: #FFF6DF;
+}
+
+.page-wrapper.theme-new-year .home-hero {
+	border: 2rpx solid #F4C457;
+	box-shadow: 0 14rpx 34rpx rgba(169, 27, 34, 0.16);
+}
+
+.page-wrapper.theme-new-year .hero-kicker {
+	color: #FFE49E;
+}
+
+.page-wrapper.theme-new-year .hero-book {
+	background: linear-gradient(135deg, #D9302E 0%, #B81A22 100%);
+	border-color: #221F1D;
+	box-shadow: 0 6rpx 0 rgba(122, 20, 24, 0.34);
+}
+
+.page-wrapper.theme-new-year .weekday-banner {
+	background: linear-gradient(125deg, #FFFDF8 0%, #FFEBE3 100%);
+	box-shadow: 4rpx 4rpx 0 rgba(184, 26, 34, 0.14);
+}
+
+.page-wrapper.theme-new-year .weekday-banner-badge {
+	background: #F4C457;
+	color: #7A1418;
+}
+
+.page-wrapper.theme-new-year .weekday-banner-price,
+.page-wrapper.theme-new-year .play-option-price,
+.page-wrapper.theme-new-year .section-link,
+.page-wrapper.theme-new-year .store-detail-value.accent {
+	color: #C82829;
+}
+
+.page-wrapper.theme-new-year .weekday-banner-cta,
+.page-wrapper.theme-new-year .hall .play-option-action,
+.page-wrapper.theme-new-year .notice-confirm {
+	background: #C82829;
+}
+
+.page-wrapper.theme-new-year .play-option.hall {
+	background: #FFFDF8;
+	box-shadow: 4rpx 4rpx 0 rgba(184, 26, 34, 0.10);
+}
+
+.page-wrapper.theme-new-year .social-section {
+	border-color: #221F1D;
+	box-shadow: 4rpx 4rpx 0 rgba(184, 26, 34, 0.12);
+}
+
+.page-wrapper.theme-new-year .social-action {
+	color: #C82829;
 }
 </style>

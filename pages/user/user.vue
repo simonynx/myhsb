@@ -1,5 +1,5 @@
 <template>
-	<view class="page-wrapper">
+	<view :class="pageThemeClass">
 		<!-- 自定义导航栏 -->
 		<view class="custom-nav">
 			<view class="nav-content">
@@ -7,8 +7,15 @@
 			</view>
 		</view>
 
+		<!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->
+		<festival-decor :theme="siteTheme" variant="header" />
+
 		<!-- 用户身份与资产 -->
 		<view class="profile-panel">
+			<view class="profile-festival-row" v-if="isNewYearTheme">
+				<text class="profile-festival-badge">2027 新年通行证</text>
+				<text class="profile-festival-note">新年开黑常来摸鱼 ✦</text>
+			</view>
 			<view class="profile-top" v-if="hasLogin">
 				<view class="avatar-wrap" @tap="openAuthorizationModal">
 					<image class="avatar" :src="avatarUrl || '/static/missing-face.png'"></image>
@@ -272,6 +279,8 @@
 	import AUTH from '../../utils/auth.js'
 	import MALL_NAV from '../../utils/mallNavigation.js'
 	import PLATFORM from '../../common/platform.js'
+	import THEME from '../../utils/theme.js'
+	import FestivalDecor from '../../components/festival-decor/festival-decor.vue'
 	import {
 		mapState,
 		mapActions,
@@ -280,8 +289,16 @@
 
 
 	export default {
+		components: { FestivalDecor },
 		computed: {
-			...mapState(['hasLogin', 'userInfo', 'token']),
+			...mapState(['hasLogin', 'userInfo', 'token', 'siteTheme']),
+			pageThemeClass() {
+				const cls = this.siteTheme && this.siteTheme.rootClass;
+				return cls ? ('page-wrapper ' + cls) : 'page-wrapper';
+			},
+			isNewYearTheme() {
+				return !!(this.siteTheme && this.siteTheme.key === 'new_year');
+			},
 			avatarUrl() {
 				return AUTH.parseAvatarUrl(this.userInfo && this.userInfo.avatar);
 			},
@@ -500,7 +517,13 @@
 				shareImagePath: '',
 			};
 		},
+		watch: {
+			siteTheme() {
+				this.syncThemeChrome();
+			},
+		},
 			onShow() {
+			this.syncThemeChrome();
 			if (this.hasLogin) {
 				this.trackCheckInEntryView();
 				// 静默刷新用户信息（仅发一次请求，弱网不弹错误框）
@@ -518,6 +541,14 @@
 			}
 		},
 		methods: {
+			syncThemeChrome() {
+				if (typeof THEME !== 'undefined' && THEME && typeof THEME.applyChromeTheme === 'function') {
+					THEME.applyChromeTheme(this.siteTheme, {
+						setNavBar: true,
+						defaultNavBar: { frontColor: '#000000', backgroundColor: '#FFFFFF' },
+					});
+				}
+			},
 			...mapActions(['loginAndRegister', 'getUserInfo', 'requestUpdateUserInfo']),
 			...mapMutations(['updateUserInfo']),
 			formatMemberDiscount(discount) {
@@ -1904,5 +1935,83 @@ page {
 	font-size: 24rpx;
 	font-weight: 700;
 	box-shadow: none;
+}
+
+/* ===== 2027 元旦新年红金皮肤 ===== */
+.profile-festival-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-bottom: 18rpx;
+	padding-bottom: 14rpx;
+	border-bottom: 1rpx solid rgba(247, 211, 122, 0.3);
+}
+
+.profile-festival-badge {
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+	background: #F7D37A;
+	color: #7A1418;
+	font-size: 20rpx;
+	font-weight: 800;
+	line-height: 1.3;
+}
+
+.profile-festival-note {
+	font-size: 21rpx;
+	color: #FFE7AC;
+	font-weight: 600;
+}
+
+.page-wrapper.theme-new-year {
+	background: #FFF8F3;
+}
+
+.page-wrapper.theme-new-year .custom-nav {
+	background: linear-gradient(135deg, #B51D24 0%, #C82829 100%);
+	border-bottom-color: #F4C457;
+}
+
+.page-wrapper.theme-new-year .nav-title {
+	color: #FFF6DF;
+}
+
+.page-wrapper.theme-new-year .profile-panel {
+	background: linear-gradient(135deg, #8F151D 0%, #C82829 58%, #A91B22 100%);
+	border-color: #F4C457;
+	box-shadow: 0 8rpx 0 rgba(143, 21, 29, 0.18);
+}
+
+.page-wrapper.theme-new-year .profile-panel .login-btn {
+	background: #F7D37A;
+	color: #7A1418;
+	border-color: #FFF6DF;
+}
+
+.page-wrapper.theme-new-year .surface-section {
+	border-color: #F0DCD3;
+}
+
+.page-wrapper.theme-new-year .checkin-button,
+.page-wrapper.theme-new-year .guest-benefit-btn,
+.page-wrapper.theme-new-year .invite-share-btn,
+.page-wrapper.theme-new-year .order-entry-count {
+	background: #C82829;
+}
+
+.page-wrapper.theme-new-year .checkin-main.done .checkin-button {
+	background: #E8E4DF;
+	color: #777069;
+}
+
+.page-wrapper.theme-new-year .checkin-reward,
+.page-wrapper.theme-new-year .order-entry.pay .order-entry-mark {
+	background: #FFF0EC;
+	color: #C82829;
+}
+
+.page-wrapper.theme-new-year .invite-copy-link {
+	color: #C82829;
 }
 </style>
