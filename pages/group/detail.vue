@@ -67,7 +67,7 @@
                     <text class="time-icon">⏰</text>
                     <view class="time-content">
                         <text class="time-label">预约时段</text>
-                        <text class="time-value">{{ group.begin_time }} ~ {{ group.end_time }}</text>
+                        <text class="time-value">{{ displayTimeRange }}</text>
                     </view>
                 </view>
                 <view class="time-divider"></view>
@@ -119,6 +119,13 @@
                             <text class="bill-formula">{{ pricingBill.personFormula }}</text>
                         </view>
                         <text class="bill-amount">¥{{ pricingBill.personYuan }}</text>
+                    </view>
+                    <view class="bill-row" v-if="pricingBill.overnightFen > 0">
+                        <view class="bill-copy">
+                            <text class="bill-label">{{ pricingBill.overnightLabel }}</text>
+                            <text class="bill-formula">{{ pricingBill.overnightFormula }}</text>
+                        </view>
+                        <text class="bill-amount">¥{{ pricingBill.overnightYuan }}</text>
                     </view>
                 </view>
                 <text class="bill-note" v-if="pricingBill.segmentNote">{{ pricingBill.segmentNote }}</text>
@@ -290,6 +297,7 @@
 <script>
 import { mapState } from 'vuex';
 import AUTH from '../../utils/auth.js';
+import OFFPEAK from '../../utils/offpeak.js';
 import { toTimestamp } from '../../common/util.js';
 import PLATFORM from '../../common/platform.js';
 
@@ -313,13 +321,17 @@ export default {
 
     computed: {
         ...mapState(['token', 'userInfo']),
+        displayTimeRange() {
+            const group = this.group || {};
+            if (!group.begin_time && !group.end_time) return '';
+            return OFFPEAK.formatTimeText(group.begin_time || '', false) + ' ~ ' + OFFPEAK.formatTimeText(group.end_time || '', true);
+        },
         pricingBill() {
             const group = this.group;
             const room = group.room || {};
             const number = (value, fallback) => value !== null && value !== undefined && value !== ''
                 && Number.isFinite(Number(value)) ? Number(value) : fallback;
             const yuan = value => (value / 100).toFixed(2);
-            const hour = value => String(value).padStart(2, '0') + ':00';
             const begin = parseInt(group.begin_time, 10);
             const end = parseInt(group.end_time, 10);
             const duration = number(group.duration, Math.max(1, end - begin) || 1);
@@ -328,16 +340,19 @@ export default {
             const personPrice = number(group.room_person_price, number(room.price_per_person, 0));
             const originalRoom = number(group.room_hour_cost, hourPrice * duration);
             const personFee = number(group.room_person_cost, personPrice * members);
-            const original = number(group.original_cost, originalRoom + personFee);
+            const overnightFen = Math.max(0, number(group.overnight_fee_total, 0));
+            const overnightPer = Math.max(0, number(group.overnight_fee_per_person, 0));
+            const overnightLabel = group.overnight_fee_label || '跨夜费';
+            const original = number(group.original_cost, originalRoom + personFee + overnightFen);
             const total = number(group.base_cost, number(group.room_cost,
                 original - number(group.group_discount_amount, 0)));
             const savings = Math.max(0, original - total);
             const offpeak = group.offpeak_applied === true || group.offpeak_applied === 1;
-            // 旧响应没有分段/房费字段时，由接口合计扣除人头费恢复房费，不能乘已取整的均价。
-            const roomFee = offpeak ? number(group.offpeak_room_fee, total - personFee) : originalRoom;
+            // 旧响应没有分段/房费字段时，由接口合计扣除人头费与跨夜费恢复房费，不能乘已取整的均价。
+            const roomFee = offpeak ? number(group.offpeak_room_fee, total - personFee - overnightFen) : originalRoom;
             const segments = offpeak && Array.isArray(group.offpeak_segments) ? group.offpeak_segments : [];
             const validSegments = segments.length > 0 && segments.every((seg, index) => seg
-                && number(seg.start, -1) >= 0 && number(seg.end, 25) <= 24
+                && number(seg.start, -1) >= 0 && number(seg.end, 31) <= 30
                 && number(seg.end, 0) > number(seg.start, 0) && number(seg.price, -1) >= 0
                 && (index === 0 || Number(segments[index - 1].end) === Number(seg.start)))
                 && (!Number.isFinite(begin) || Number(segments[0].start) === begin)
@@ -349,7 +364,7 @@ export default {
                 const amount = Number(seg.price) * hours;
                 return {
                     key: 'room_' + index,
-                    label: '房费 · ' + hour(seg.start) + '–' + hour(seg.end),
+                    label: '房费 · ' + OFFPEAK.formatHourRange(seg.start, seg.end),
                     formula: (seg.label || (Number(seg.price) < hourPrice ? '闲时价' : '门市价'))
                         + ' · ¥' + yuan(Number(seg.price)) + '/小时 × ' + hours + '小时',
                     amountFen: amount,
@@ -367,12 +382,19 @@ export default {
             }];
             const percent = number(group.group_discount, 100);
             const discountText = percent > 0 && percent < 100 ? '（' + percent / 10 + '折）' : '';
+            const contextRange = (group.begin_time || group.end_time)
+                ? (OFFPEAK.formatTimeText(group.begin_time || '', false) + '–' + OFFPEAK.formatTimeText(group.end_time || '', true))
+                : '';
             return {
-                contextText: (group.date || '') + ' · ' + (group.begin_time || '') + '–' + (group.end_time || '') + ' · 满' + members + '人',
+                contextText: (group.date || '') + ' · ' + contextRange + ' · 满' + members + '人',
                 roomRows,
                 personFen: personFee,
                 personYuan: yuan(personFee),
                 personFormula: '¥' + yuan(personPrice) + '/人 × ' + members + '人',
+                overnightFen: overnightFen,
+                overnightYuan: yuan(overnightFen),
+                overnightLabel: overnightLabel,
+                overnightFormula: '¥' + yuan(overnightPer) + '/人 × ' + members + '人（不参与折扣）',
                 originalYuan: yuan(original),
                 totalFen: total,
                 totalYuan: yuan(total),

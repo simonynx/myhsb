@@ -61,6 +61,11 @@
                 <text class="offpeak-banner-title">{{ offpeakQuote.allOffpeak ? '本次房费已享闲时价' : '部分时段已享闲时价' }}</text>
                 <text class="offpeak-banner-note">相比门市房费省 ¥{{ offpeakSaveAmount }}，各项费用见下方账单。</text>
             </view>
+
+            <view class="overnight-banner" v-if="overnightFeeFen > 0">
+                <text class="overnight-banner-title">🌙 含跨夜时段 · 另收 {{ overnightFeeInfo.label }} ¥{{ overnightFeeInfo.feePerPersonText }}/人</text>
+                <text class="overnight-banner-note">结束时间满 {{ overnightFeeInfo.startHourText }} 按实际到店人数一次性加收，不参与会员折扣与卡包抵扣。</text>
+            </view>
         </view>
 
         <!-- 增值服务 -->
@@ -124,6 +129,10 @@
                 <view class="bill-row">
                     <view><text class="benefit-title">入场费 · {{ numOfPeople }}人</text><text class="benefit-desc">¥{{ personPriceText }}/人</text></view>
                     <text class="bill-value">¥{{ peoplePrice }}</text>
+                </view>
+                <view class="bill-row" v-if="overnightFeeFen > 0">
+                    <view><text class="benefit-title">{{ overnightFeeInfo.label }} · {{ numOfPeople }}人</text><text class="benefit-desc">¥{{ overnightFeeInfo.feePerPersonText }}/人 · 单独计收</text></view>
+                    <text class="bill-value">¥{{ overnightFeeText }}</text>
                 </view>
                 <view class="bill-row" v-if="selectedAddons.length">
                     <text class="benefit-title">可选加购 · {{ selectedAddons.length }}项</text><text class="bill-value">¥{{ addonsPrice }}</text>
@@ -505,8 +514,8 @@ export default {
             if (!this.selectTimes.length) return '请返回重新选择';
             const first = String(this.selectTimes[0] || '').split('~');
             const last = String(this.selectTimes[this.selectTimes.length - 1] || '').split('~');
-            const begin = first[0] || '';
-            const end = last[1] || first[1] || '';
+            const begin = OFFPEAK.formatTimeText(first[0] || '', false);
+            const end = OFFPEAK.formatTimeText(last[1] || first[1] || '', true);
             return begin + '-' + end + ' · ' + this.selectedRoomHours + '小时';
         },
 
@@ -641,6 +650,23 @@ export default {
             return this.singlePersonPrice * this.numOfPeople;
         },
 
+        overnightFeeInfo() {
+            return OFFPEAK.calculateOvernightFee(
+                this.currentProduct,
+                this.currentSelectDate,
+                this.offpeakTimeList,
+                this.numOfPeople
+            );
+        },
+
+        overnightFeeFen() {
+            return this.overnightFeeInfo.totalFee || 0;
+        },
+
+        overnightFeeText() {
+            return (this.overnightFeeFen / 100).toFixed(2);
+        },
+
         addonsPriceFen() {
             return this.selectedAddons.reduce((sum, a) => sum + (a.price || 0), 0);
         },
@@ -745,7 +771,7 @@ export default {
         },
 
         originalPriceFen() {
-            return this.roomPriceFen + this.peoplePriceFen + this.addonsPriceFen;
+            return this.roomPriceFen + this.peoplePriceFen + this.addonsPriceFen + this.overnightFeeFen;
         },
 
         // 房间+人数小计（会员折扣基数，不含增值服务）
@@ -3171,4 +3197,7 @@ page {
 .room-card .offpeak-banner { padding: 20rpx 24rpx; border: 1rpx solid #EFD8C5; background: #FFF7ED; border-radius: 16rpx; }
 .room-card .offpeak-banner-title { font-size: 26rpx; }
 .room-card .offpeak-banner-note { font-size: 23rpx; line-height: 1.6; color: #795B44; }
+.room-card .overnight-banner { margin-top: 14rpx; padding: 20rpx 24rpx; border: 1rpx solid #C8B5F0; background: #F4F0FF; border-radius: 16rpx; display: flex; flex-direction: column; }
+.room-card .overnight-banner-title { font-size: 25rpx; font-weight: 700; color: #462D86; }
+.room-card .overnight-banner-note { margin-top: 6rpx; font-size: 22rpx; line-height: 1.55; color: #5B3FA6; }
 </style>

@@ -80,6 +80,10 @@
                     <text class="detail-label">{{ a.displayName }}</text>
                     <text class="detail-value plus">+¥{{ a.priceText }}</text>
                 </view>
+                <view class="detail-row" v-if="orderOvernightFee > 0">
+                    <text class="detail-label">{{ orderOvernightFeeLabel }}</text>
+                    <text class="detail-value plus">+¥{{ orderOvernightFeeText }}</text>
+                </view>
                 <view class="detail-row discount" v-if="orderMemberDiscount > 0">
                     <text class="detail-label">会员折扣</text>
                     <text class="detail-value">-¥{{ orderMemberDiscountText }}</text>
@@ -589,6 +593,26 @@ export default {
             }, 0);
         },
 
+        orderOvernightFee() {
+            var pricing = this.orderPricingInfo || {};
+            var snapshot = this.orderGoodsInfo.snapshot || {};
+            var context = this.orderGoodsInfo.context || this.orderGoodsInfo || {};
+            var fee = Number(pricing.overnight_fee || snapshot.overnight_fee || context.overnight_fee || 0);
+            return isFinite(fee) && fee > 0 ? fee : 0;
+        },
+
+        orderOvernightFeeLabel() {
+            var snapshot = this.orderGoodsInfo.snapshot || {};
+            var context = this.orderGoodsInfo.context || this.orderGoodsInfo || {};
+            var label = snapshot.overnight_fee_label || context.overnight_fee_label || '跨夜费';
+            var people = Number(context.overnight_fee_people || snapshot.overnight_fee_people || 0);
+            return people > 0 ? (label + '（' + people + '人）') : label;
+        },
+
+        orderOvernightFeeText() {
+            return this.formatMoney(this.orderOvernightFee);
+        },
+
         orderAddonsTotal() {
             if (this.orderGoodsInfo._addons_total) return this.orderGoodsInfo._addons_total;
             if (this.orderPricingInfo.addons_total) return this.orderPricingInfo.addons_total;
@@ -678,6 +702,7 @@ export default {
                 (this.order && this.order.order_type === 7) ||
                 this.orderSubscriptionDeductions.length > 0 ||
                 this.orderAddonsTotal > 0 ||
+                this.orderOvernightFee > 0 ||
                 this.orderMemberDiscount > 0 ||
                 this.orderManualDiscount > 0 ||
                 this.orderPointsDeducted > 0 ||
@@ -687,7 +712,7 @@ export default {
         // 可用优惠券（订单相关）
         couponBaseAmount() {
             if (!this.order) return 0;
-            const amountAfterMember = this.orderBaseAmount + this.orderAddonsTotal - this.orderMemberDiscount - this.orderManualDiscount;
+            const amountAfterMember = this.orderBaseAmount + this.orderAddonsTotal + this.orderOvernightFee - this.orderMemberDiscount - this.orderManualDiscount;
             return amountAfterMember > 0 ? amountAfterMember : (this.order.pay_amount || 0);
         },
 

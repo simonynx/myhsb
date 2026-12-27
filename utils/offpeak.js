@@ -10,6 +10,9 @@
  */
 
 const WEEKDAY_TEXT = ['一', '二', '三', '四', '五', '六', '日'];
+const MAX_EXTENDED_HOUR = 30;
+const DEFAULT_OVERNIGHT_START_HOUR = 24;
+const DEFAULT_OVERNIGHT_LABEL = '跨夜费';
 
 function toInt(value) {
   const num = parseInt(value, 10);
@@ -34,7 +37,7 @@ function normalizeRules(room) {
     const hourEnd = toInt(item.hour_end);
     const price = toInt(item.price_per_hour);
     if (hourStart === null || hourEnd === null || price === null) return;
-    if (!(hourStart >= 0 && hourStart < hourEnd && hourEnd <= 24)) return;
+    if (!(hourStart >= 0 && hourStart < hourEnd && hourEnd <= MAX_EXTENDED_HOUR)) return;
     if (price <= 0) return;
     rules.push({
       label: String(item.label || '').trim(),
@@ -73,7 +76,7 @@ function hoursFromTimeList(timeList) {
     const end = toInt(slot[1]);
     if (start === null || end === null || end <= start) return;
     for (let hour = start; hour < end; hour++) {
-      if (hour >= 0 && hour <= 24 && hours.indexOf(hour) === -1) hours.push(hour);
+      if (hour >= 0 && hour < MAX_EXTENDED_HOUR && hours.indexOf(hour) === -1) hours.push(hour);
     }
   });
   return hours.sort(function(a, b) { return a - b; });
@@ -179,10 +182,12 @@ function priceAppointment(room, dateStr, timeList) {
   };
 }
 
-/** 分段文案：14-17点 ¥21/时、17-20点 ¥30/时 */
+/** 分段文案：14-17点 ¥21/时、17-20点 ¥30/时（支持跨夜时段） */
 function describeSegments(segments) {
   return (segments || []).map(function(seg) {
-    return seg.start + '-' + seg.end + '点 ¥' + formatYuan(seg.price) + '/时';
+    const startText = seg.start >= 24 ? ('次日' + (seg.start - 24)) : String(seg.start);
+    const endText = seg.end > 24 ? ('次日' + (seg.end - 24)) : String(seg.end);
+    return startText + '-' + endText + '点 ¥' + formatYuan(seg.price) + '/时';
   }).join('、');
 }
 
@@ -220,24 +225,115 @@ function cardAllowed(rule) {
   return rule.card_allowed === true;
 }
 
+/** 解析房间当日营业与跨夜费日程（后端 day_schedule 优先，无则回退默认营业时间） */
+function resolveDaySchedule(room, dateStr) {
+  const defaultStart = toInt(room && room.opening_hours_start);
+  const defaultEnd = toInt(room && room.opening_hours_end);
+  const fallbackStart = defaultStart !== null ? defaultStart : 10;
+  const fallbackEnd = defaultEnd !== null ? defaultEnd : 24;
+  const raw = room && room.day_schedule;
+  if (raw && typeof raw === 'object' && (!raw.date || !dateStr || String(raw.date) === String(dateStr))) {
+    const start = toInt(raw.opening_hours_start);
+    const end = toInt(raw.opening_hours_end);
+    const ovStart = toInt(raw.overnight_start_hour);
+    const ovFee = Math.max(0, toInt(raw.overnight_fee_per_person) || 0);
+    return {
+      date: String(raw.date || dateStr || ''),
+      is_special: !!raw.is_special,
+      special_name: String(raw.special_name || '').trim(),
+      opening_hours_start: start !== null ? start : fallbackStart,
+      opening_hours_end: end !== null ? end : fallbackEnd,
+      overnight_start_hour: ovStart !== null && ovStart >= 1 && ovStart <= MAX_EXTENDED_HOUR ? ovStart : DEFAULT_OVERNIGHT_START_HOUR,
+      overnight_fee_per_person: ovFee,
+      overnight_fee_label: String(raw.overnight_fee_label || DEFAULT_OVERNIGHT_LABEL).trim() || DEFAULT_OVERNIGHT_LABEL,
+      note: String(raw.note || '').trim(),
+    };
+  }
+  return {
+    date: String(dateStr || ''),
+    is_special: false,
+    special_name: '',
+    opening_hours_start: fallbackStart,
+    opening_hours_end: fallbackEnd,
+    overnight_start_hour: DEFAULT_OVERNIGHT_START_HOUR,
+    overnight_fee_per_person: 0,
+    overnight_fee_label: DEFAULT_OVERNIGHT_LABEL,
+    note: '',
+  };
+}
+
+/** 计算预约/拼团跨夜费（单位：分），与后端 business_hours.calculate_overnight_fee 同源 */
+function calculateOvernightFee(room, dateStr, timeList, userCount) {
+  const schedule = resolveDaySchedule(room, dateStr);
+  const feePerPerson = Math.max(0, toInt(schedule.overnight_fee_per_person) || 0);
+  const startHour = toInt(schedule.overnight_start_hour) || DEFAULT_OVERNIGHT_START_HOUR;
+  const label = schedule.overnight_fee_label || DEFAULT_OVERNIGHT_LABEL;
+  const people = Math.max(0, toInt(userCount) || 0);
+  let maxEndHour = 0;
+  (Array.isArray(timeList) ? timeList : []).forEach(function(slot) {
+    if (!Array.isArray(slot) || slot.length !== 2) return;
+    const s = toInt(slot[0]);
+    const e = toInt(slot[1]);
+    if (s !== null && e !== null && e > s && e > maxEndHour) maxEndHour = e;
+  });
+  const slotTriggered = feePerPerson > 0 && maxEndHour >= startHour;
+  const triggered = slotTriggered && people > 0;
+  const totalFee = triggered ? feePerPerson * people : 0;
+  return {
+    triggered: triggered,
+    slotTriggered: slotTriggered,
+    feePerPerson: slotTriggered ? feePerPerson : 0,
+    configuredFeePerPerson: feePerPerson,
+    feePerPersonText: formatYuan(feePerPerson),
+    userCount: people,
+    billablePeople: triggered ? people : 0,
+    totalFee: totalFee,
+    totalFeeText: formatYuan(totalFee),
+    label: label,
+    startHour: startHour,
+    startHourText: formatBusinessHour(startHour, true),
+    maxEndHour: maxEndHour,
+  };
+}
+
+/** 计算拼团发起人会员折扣（跨夜费与增值服务一样不参与会员折扣），与后端同源 */
+function computeGroupInitiatorDiscount(baseCost, maxMembers, memberPrice, memberDiscountPercent, overnightFeePerPerson, overnightFeeTotal) {
+  const members = Math.max(1, toInt(maxMembers) || 1);
+  const mPrice = Math.max(0, toInt(memberPrice) || 0);
+  const initiatorBase = (toInt(baseCost) || 0) - (members - 1) * mPrice;
+  const ovPer = Math.max(0, toInt(overnightFeePerPerson) || 0);
+  const ovTotal = Math.max(0, toInt(overnightFeeTotal) || 0);
+  const coveredByMembers = ovTotal > 0 && ovPer > 0 ? (members - 1) * Math.min(mPrice, ovPer) : 0;
+  const initiatorOvernight = ovTotal > 0 && ovPer > 0 ? Math.max(0, ovTotal - coveredByMembers) : 0;
+  const discountable = Math.max(0, initiatorBase - initiatorOvernight);
+  const pct = toInt(memberDiscountPercent) || 100;
+  const discountAmount = pct > 0 && pct < 100 ? Math.floor(discountable * (1 - pct / 100)) : 0;
+  return {
+    initiatorBase: initiatorBase,
+    initiatorOvernight: initiatorOvernight,
+    discountAmount: discountAmount,
+  };
+}
+
 /**
  * 拼团总价（分）：与后端 room_pricing.compute_group_cost 同源。
- * 小时费逐段计价后整单与拼团折扣比较，取更低者，不叠加；折扣向上取整。
+ * 小时费逐段计价后整单与拼团折扣比较，取更低者，不叠加；跨夜费单独额外计收不打折。
  */
 function resolveGroupCost(room, dateStr, beginHour, endHour, maxMembers, groupDiscountPercent) {
   const base = toInt(room && room.price_per_hour) || 0;
-  const personCost = (toInt(room && room.price_per_person) || 0) * (toInt(maxMembers) || 0);
+  const members = toInt(maxMembers) || 0;
+  const personCost = (toInt(room && room.price_per_person) || 0) * members;
   const begin = toInt(beginHour);
   const end = toInt(endHour);
   const duration = Math.max(1, (end === null || begin === null ? 1 : end - begin));
-  const originalCost = base * duration + personCost;
+  const roomOriginalCost = base * duration + personCost;
 
   const discount = toInt(groupDiscountPercent) || 100;
   const discountedCost = discount > 0 && discount < 100
-    ? Math.ceil(originalCost * discount / 100)
-    : originalCost;
+    ? Math.ceil(roomOriginalCost * discount / 100)
+    : roomOriginalCost;
 
-  let baseCost = discountedCost;
+  let roomBaseCost = discountedCost;
   let offpeakApplied = false;
   let label = '';
   let hourPrice = base;
@@ -246,7 +342,7 @@ function resolveGroupCost(room, dateStr, beginHour, endHour, maxMembers, groupDi
   if (begin !== null && end !== null && end > begin) {
     const quote = priceAppointment(room, dateStr, [[begin, end]]);
     if (quote.isOffpeak && quote.roomFee + personCost < discountedCost) {
-      baseCost = quote.roomFee + personCost;
+      roomBaseCost = quote.roomFee + personCost;
       offpeakApplied = true;
       label = quote.label;
       hourPrice = Math.floor(quote.roomFee / duration);
@@ -254,7 +350,14 @@ function resolveGroupCost(room, dateStr, beginHour, endHour, maxMembers, groupDi
       segments = quote.segments;
     }
   }
+  const overnight = begin !== null && end !== null && end > begin
+    ? calculateOvernightFee(room, dateStr, [[begin, end]], members)
+    : { triggered: false, feePerPerson: 0, totalFee: 0, label: DEFAULT_OVERNIGHT_LABEL };
+  const originalCost = roomOriginalCost + overnight.totalFee;
+  const baseCost = roomBaseCost + overnight.totalFee;
   return {
+    roomOriginalCost: roomOriginalCost,
+    roomBaseCost: roomBaseCost,
     originalCost: originalCost,
     baseCost: baseCost,
     hourPrice: hourPrice,
@@ -262,6 +365,10 @@ function resolveGroupCost(room, dateStr, beginHour, endHour, maxMembers, groupDi
     segments: segments,
     offpeakApplied: offpeakApplied,
     label: label,
+    overnightTriggered: overnight.triggered,
+    overnightFeePerPerson: overnight.triggered ? overnight.feePerPerson : 0,
+    overnightFeeTotal: overnight.totalFee,
+    overnightFeeLabel: overnight.label,
   };
 }
 
@@ -293,10 +400,47 @@ function formatYuan(fen) {
   return amount.toFixed(2).replace(/\.?0+$/, '');
 }
 
-function formatHour(hour) {
+function formatBusinessHour(hour, allow24) {
   const value = toInt(hour);
   if (value === null) return '';
+  if (value >= 0 && value < 24) return (value < 10 ? '0' : '') + value + ':00';
+  if (value === 24 && allow24) return '24:00';
+  if (value >= 24) {
+    const nextH = value - 24;
+    return '次日' + (nextH < 10 ? '0' : '') + nextH + ':00';
+  }
   return (value < 10 ? '0' : '') + value + ':00';
+}
+
+function formatCompactHour(hour) {
+  const value = toInt(hour);
+  if (value === null) return '';
+  if (value >= 24) {
+    const nextH = value - 24;
+    return '次' + (nextH < 10 ? '0' : '') + nextH;
+  }
+  return (value < 10 ? '0' : '') + value;
+}
+
+function formatHourRange(startHour, endHour, sep) {
+  const divider = sep !== undefined ? sep : '–';
+  return formatBusinessHour(startHour, false) + divider + formatBusinessHour(endHour, true);
+}
+
+function formatTimeText(clockText, allow24) {
+  const text = String(clockText || '').trim();
+  const match = text.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return text;
+  const h = parseInt(match[1], 10);
+  const m = match[2];
+  if (h < 24) return (h < 10 ? '0' : '') + h + ':' + m;
+  if (h === 24 && m === '00' && allow24) return '24:00';
+  const nextH = h - 24;
+  return '次日' + (nextH < 10 ? '0' : '') + nextH + ':' + m;
+}
+
+function formatHour(hour, allow24) {
+  return formatBusinessHour(hour, allow24 !== false);
 }
 
 /** 单条规则的文案：工作日 10:00-17:00 ¥18/时 */
@@ -354,14 +498,14 @@ function dateKey(date) {
 function openingRange(room) {
   const start = toInt(room && room.opening_hours_start);
   const end = toInt(room && room.opening_hours_end);
-  return start !== null && end !== null && start >= 0 && end <= 24 && start < end ? [start, end] : null;
+  return start !== null && end !== null && start >= 0 && end <= MAX_EXTENDED_HOUR && start < end ? [start, end] : null;
 }
 
 function segmentViews(segments) {
   return (segments || []).map(function(seg, i) {
     return {
       key: String(seg.start) + '-' + i,
-      timeText: formatHour(seg.start) + '–' + formatHour(seg.end),
+      timeText: formatHourRange(seg.start, seg.end),
       priceText: formatYuan(seg.price),
       amountText: formatYuan(seg.price * seg.hours),
       hours: seg.hours,
@@ -467,19 +611,26 @@ function selectionView(room, dateStr, selects) {
     next.setDate(next.getDate() + 1);
     if ((end[0] === dateKey(next) || end[0] === dateStr) && e === 0 && b > 0) e = 24;
     else if (end[0] !== dateStr) valid = false;
-    if (begin[0] !== dateStr || b === null || e === null || e <= b || e > 24
+    if (begin[0] !== dateStr || b === null || e === null || e <= b || e > MAX_EXTENDED_HOUR
         || (i > 0 && pairs[i - 1][1] !== pair[0])) valid = false;
     else list.push([b, e]);
   });
   const quote = priceAppointment(room, dateStr, valid ? list : []);
   const day = dayPriceView(room, dateStr);
+  const daySchedule = resolveDaySchedule(room, dateStr);
+  const overnight = calculateOvernightFee(room, dateStr, valid ? list : [], 1);
   return {
     hasSelection: pairs.length > 0,
     valid: valid && list.length > 0,
     quote: quote, day: day, rows: segmentViews(quote.segments),
+    daySchedule: daySchedule,
+    overnight: overnight,
+    overnightFeeYuan: formatYuan(daySchedule.overnight_fee_per_person),
+    overnightTriggerText: formatBusinessHour(daySchedule.overnight_start_hour, true),
+    overnightLabel: daySchedule.overnight_fee_label,
     roomText: formatYuan(quote.roomFee), baseText: formatYuan(quote.baseFee),
     saveText: formatYuan(quote.saveFee), hours: quote.hours,
-    label: quote.hours ? formatHour(list[0][0]) + '–' + formatHour(list[list.length - 1][1]) + ' · ' + quote.hours + '小时' : '',
+    label: quote.hours ? formatHourRange(list[0][0], list[list.length - 1][1]) + ' · ' + quote.hours + '小时' : '',
     personText: formatYuan(room && room.price_per_person),
     range: list.length ? [list[0][0], list[list.length - 1][1]] : null,
   };
@@ -614,7 +765,14 @@ export default {
   resolveHourPrice: resolveHourPrice,
   effectiveHourPrice: effectiveHourPrice,
   cardAllowed: cardAllowed,
+  resolveDaySchedule: resolveDaySchedule,
+  calculateOvernightFee: calculateOvernightFee,
+  computeGroupInitiatorDiscount: computeGroupInitiatorDiscount,
   resolveGroupCost: resolveGroupCost,
+  formatBusinessHour: formatBusinessHour,
+  formatCompactHour: formatCompactHour,
+  formatHourRange: formatHourRange,
+  formatTimeText: formatTimeText,
   describeWeekdays: describeWeekdays,
   describeRule: describeRule,
   describeRules: describeRules,

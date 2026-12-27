@@ -10,6 +10,7 @@
                 <text>{{ row.label }} <text class="rate-amount">¥{{ row.priceText }}/小时</text></text>
             </view>
             <text class="rate-note">跨时段按各段单价相加，不会整单恢复原价。</text>
+            <text class="rate-overnight-note" v-if="view.daySchedule && view.daySchedule.overnight_fee_per_person > 0">🌙 当日结束满 {{ view.overnightTriggerText }} 另收 ¥{{ view.overnightFeeYuan }}/人{{ view.overnightLabel }}（单独计收，不参与折扣）</text>
         </view>
         <view v-else-if="view.valid">
             <view class="rate-total-row">
@@ -22,6 +23,9 @@
             <view class="rate-summary">
                 <text class="rate-note">另加 ¥{{ view.personText }}/人入场费</text>
                 <view class="rate-toggle" role="button" @tap="expanded = !expanded">{{ expanded ? '收起明细' : '计费明细' }} {{ expanded ? '−' : '+' }}</view>
+            </view>
+            <view class="rate-overnight-alert" v-if="view.overnight && view.overnight.slotTriggered">
+                <text>🌙 含跨夜时段：另按人数加收 ¥{{ view.overnight.feePerPersonText }}/人{{ view.overnight.label }}（不参与折扣/卡包）</text>
             </view>
             <view class="rate-details" v-if="expanded">
                 <view v-for="row in view.rows" :key="row.key" :class="row.className">
@@ -71,5 +75,7 @@ export default {
 .rate-details { margin-top: 6rpx; }
 .rate-time, .rate-formula { display: block; }
 .rate-formula { margin-top: 4rpx; font-size: 22rpx; color: #7D746D; }
+.rate-overnight-note { display: block; margin-top: 8rpx; padding: 10rpx 14rpx; border-radius: 12rpx; background: #F4F0FF; color: #5B3FA6; font-size: 22rpx; font-weight: 600; line-height: 1.5; }
+.rate-overnight-alert { margin-top: 10rpx; padding: 12rpx 14rpx; border-radius: 12rpx; background: #F4F0FF; border: 1rpx solid #D7C8F5; color: #5B3FA6; font-size: 22rpx; font-weight: 600; line-height: 1.5; }
 .rate-warning { display: block; font-size: 24rpx; color: #D94848; line-height: 1.6; }
 </style>

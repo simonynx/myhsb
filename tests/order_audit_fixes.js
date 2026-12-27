@@ -354,7 +354,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
       }),
       trackEvent: () => Promise.resolve(),
     },
-    SUBSCRIPTION, GOODS_FULFILLMENT,
+    OFFPEAK, SUBSCRIPTION, GOODS_FULFILLMENT,
     formatDate: () => '2099-12-31',
     formatDateTime: () => '2026-12-27 12:00',
     mapState: () => ({}), mapActions: () => ({}),

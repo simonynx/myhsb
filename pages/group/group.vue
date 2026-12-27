@@ -80,7 +80,7 @@
                         <text class="time-label">{{ group.timeLabel }}</text>
                         <view class="room-time">
                             <text class="time-tag date-tag">{{ group.dateShort }}</text>
-                            <text class="time-tag">{{ group.begin_time }} ~ {{ group.end_time }}</text>
+                            <text class="time-tag">{{ group.displayTimeRange }}</text>
                         </view>
                     </view>
                     <view class="status-tag" :class="group.statusClass">{{ group.actionLabel }}</view>
@@ -165,6 +165,7 @@
 <script>
 import { mapState } from 'vuex';
 import AUTH from '../../utils/auth.js';
+import OFFPEAK from '../../utils/offpeak.js';
 import { parseDateTime, toTimestamp } from '../../common/util.js';
 
 export default {
@@ -416,14 +417,17 @@ export default {
                         g.initiatorAvatar = initiator.avatar || '/static/logo_small.jpg';
                         g.cardClass = label === '今天' ? 'card-today' : (label === '明天' ? 'card-tomorrow' : (label === '后天' ? 'card-after' : ''));
 
-                        // 时间紧迫感标签
-                        const beginHour = parseInt((g.begin_time || '00:00').split(':')[0], 10);
+                        // 时间紧迫感标签（兼容 24:00+ 跨夜时段）
+                        const displayBegin = OFFPEAK.formatTimeText(g.begin_time || '', false);
+                        const displayEnd = OFFPEAK.formatTimeText(g.end_time || '', true);
+                        g.displayBeginTime = displayBegin;
+                        g.displayTimeRange = displayBegin + ' ~ ' + displayEnd;
                         if (label === '今天') {
-                            g.timeLabel = '今天 ' + g.begin_time + ' 开玩';
+                            g.timeLabel = '今天 ' + displayBegin + ' 开玩';
                         } else if (label === '明天') {
-                            g.timeLabel = '明天 ' + g.begin_time + ' 开玩';
+                            g.timeLabel = '明天 ' + displayBegin + ' 开玩';
                         } else {
-                            g.timeLabel = g.date + ' ' + g.begin_time + ' 开玩';
+                            g.timeLabel = g.date + ' ' + displayBegin + ' 开玩';
                         }
 
                         // 新鲜度：1小时内发布的算新
@@ -629,6 +633,11 @@ export default {
 
         getGroupSortTime(group) {
             if (!group.date || !group.begin_time) return 9999999999999;
+            const parts = String(group.begin_time).split(':');
+            const h = parseInt(parts[0], 10);
+            const m = parseInt(parts[1] || '0', 10);
+            const midnight = toTimestamp(group.date + ' 00:00:00');
+            if (midnight && isFinite(h)) return midnight + (h * 60 + (isFinite(m) ? m : 0)) * 60000;
             return toTimestamp(group.date + ' ' + group.begin_time) || 9999999999999;
         },
 

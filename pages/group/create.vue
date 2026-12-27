@@ -16,7 +16,7 @@
                 <text class="room-name">{{ roomName }}</text>
                 <view class="room-tags">
                     <text class="tag">{{ date }}</text>
-                    <text class="tag">{{ beginTime }} ~ {{ endTime }}</text>
+                    <text class="tag">{{ displayTimeRange }}</text>
                     <text class="tag">共 {{ duration }} 小时</text>
                 </view>
             </view>
@@ -77,6 +77,13 @@
                         <text class="bill-formula">{{ pricingBill.personFormula }}</text>
                     </view>
                     <text class="bill-amount">¥{{ pricingBill.personYuan }}</text>
+                </view>
+                <view class="bill-row" v-if="pricingBill.overnightFen > 0">
+                    <view class="bill-copy">
+                        <text class="bill-label">{{ pricingBill.overnightLabel }}</text>
+                        <text class="bill-formula">{{ pricingBill.overnightFormula }}</text>
+                    </view>
+                    <text class="bill-amount">¥{{ pricingBill.overnightYuan }}</text>
                 </view>
             </view>
             <view class="cost-row" v-if="pricingBill.savingsFen > 0">
@@ -327,7 +334,13 @@ export default {
             if (!/^\d{1,2}:00$/.test(this.beginTime) || !/^\d{1,2}:00$/.test(this.endTime)) return [];
             const begin = Number(this.beginTime.split(':')[0]);
             const end = Number(this.endTime.split(':')[0]);
-            return begin >= 0 && end <= 24 && end > begin ? [begin, end] : [];
+            return begin >= 0 && end <= 30 && end > begin ? [begin, end] : [];
+        },
+        displayTimeRange() {
+            if (this.selectedHours.length === 2) {
+                return OFFPEAK.formatHourRange(this.selectedHours[0], this.selectedHours[1], ' ~ ');
+            }
+            return OFFPEAK.formatTimeText(this.beginTime, false) + ' ~ ' + OFFPEAK.formatTimeText(this.endTime, true);
         },
         duration() {
             return this.selectedHours.length ? this.selectedHours[1] - this.selectedHours[0] : 0;
@@ -350,7 +363,6 @@ export default {
         pricingBill() {
             const quote = this.groupPricing;
             const yuan = value => (value / 100).toFixed(2);
-            const hour = value => String(value).padStart(2, '0') + ':00';
             const segments = quote.offpeakApplied ? this.appointmentPricing.segments : [{
                 start: this.selectedHours[0], end: this.selectedHours[1],
                 hours: this.duration, price: this.pricePerHour, label: '门市价',
@@ -360,7 +372,7 @@ export default {
                 const amount = seg.price * seg.hours;
                 return {
                     key: 'room_' + index,
-                    label: '房费 · ' + hour(seg.start) + '–' + hour(seg.end),
+                    label: '房费 · ' + OFFPEAK.formatHourRange(seg.start, seg.end),
                     formula: (seg.label || '闲时价') + ' · ¥' + yuan(seg.price) + '/小时 × ' + seg.hours + '小时',
                     amountFen: amount,
                     amountYuan: yuan(amount),
@@ -368,13 +380,19 @@ export default {
                 };
             });
             const personFee = this.pricePerPersonRef * this.maxMembers;
+            const overnightFen = quote.overnightFeeTotal || 0;
+            const overnightPer = quote.overnightFeePerPerson || 0;
             const savings = Math.max(0, quote.originalCost - quote.baseCost);
             return {
-                contextText: this.date + ' · ' + this.beginTime + '–' + this.endTime + ' · 满' + this.maxMembers + '人',
+                contextText: this.date + ' · ' + OFFPEAK.formatHourRange(this.selectedHours[0], this.selectedHours[1]) + ' · 满' + this.maxMembers + '人',
                 roomRows,
                 personFen: personFee,
                 personYuan: yuan(personFee),
                 personFormula: '¥' + yuan(this.pricePerPersonRef) + '/人 × ' + this.maxMembers + '人',
+                overnightFen: overnightFen,
+                overnightYuan: yuan(overnightFen),
+                overnightLabel: quote.overnightFeeLabel || '跨夜费',
+                overnightFormula: '¥' + yuan(overnightPer) + '/人 × ' + this.maxMembers + '人（不参与折扣）',
                 originalYuan: yuan(quote.originalCost),
                 savingsFen: savings,
                 deductionFen: quote.offpeakApplied ? 0 : savings,
@@ -431,7 +449,14 @@ export default {
         },
         memberDiscountAmount() {
             if (this.memberDiscountPercent >= 100) return 0;
-            return Math.floor(this.initiatorShareFen * (1 - this.memberDiscountPercent / 100));
+            return OFFPEAK.computeGroupInitiatorDiscount(
+                this.baseCostFen,
+                this.maxMembers,
+                this.memberPriceFen,
+                this.memberDiscountPercent,
+                this.groupPricing.overnightFeePerPerson || 0,
+                this.groupPricing.overnightFeeTotal || 0
+            ).discountAmount;
         },
 
         // 发起人最终支付（拼团中不使用优惠券）
@@ -449,7 +474,13 @@ export default {
         maxExpireMs() {
             if (!this.date || !this.beginTime) return 48 * 3600 * 1000;
             const dateText = String(this.date).replace(/-/g, '/');
-            const apt = new Date(dateText + ' ' + this.beginTime).getTime();
+            const parts = String(this.beginTime).split(':');
+            const beginHour = parseInt(parts[0], 10);
+            const beginMin = parseInt(parts[1] || '0', 10);
+            const midnight = new Date(dateText + ' 00:00:00').getTime();
+            const apt = (!isNaN(midnight) && isFinite(beginHour))
+                ? (midnight + (beginHour * 60 + (isFinite(beginMin) ? beginMin : 0)) * 60 * 1000)
+                : NaN;
             const buffer = 2 * 3600 * 1000; // 2小时缓冲
             if (!apt || isNaN(apt)) return 0;
             return apt - buffer - this.nowTimestamp;
@@ -532,7 +563,7 @@ export default {
             this.pricingError = '';
             this.cancelConfirm();
             this._pricingRequest = Promise.all([
-                AUTH.getRoomDetail(this.token, this.roomId),
+                AUTH.getRoomDetail(this.token, this.roomId, this.date),
                 AUTH.getConstance(this.token),
             ]).then(([roomRes, configRes]) => {
                 if (!roomRes || roomRes._status !== 0 || !roomRes.data

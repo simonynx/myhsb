@@ -236,6 +236,10 @@
 						<text class="price-label">增值服务</text>
 						<text class="price-value">+¥{{ item.addonsPrice }}</text>
 					</view>
+					<view class="price-row" v-if="item.overnightFee > 0">
+						<text class="price-label">{{ item.overnightFeeLabel }}</text>
+						<text class="price-value">+¥{{ item.overnightFee }}</text>
+					</view>
 					<view class="price-row" v-if="item.order_type === 4 && item.originalPrice > 0">
 						<text class="price-label">基础消费</text>
 						<text class="price-value">¥{{ item.originalPrice }}</text>
@@ -369,6 +373,7 @@
 <script>
 	import { mapState, mapActions } from 'vuex';
 	import AUTH from '../../utils/auth.js';
+	import OFFPEAK from '../../utils/offpeak.js';
 	import SUBSCRIPTION from '../../utils/subscription.js';
 	import GOODS_FULFILLMENT from '../../utils/goodsFulfillment.js';
 	import { formatDate, formatDateTime } from '../../common/util.js';
@@ -616,6 +621,8 @@
 					addons[i].displayPriceText = addons[i].price ? ' +¥' + this.formatAddonPrice(addons[i].price) : '';
 				}
 				item.addonsPrice = (addonsPrice / 100).toFixed(2);
+				item.overnightFee = 0;
+				item.overnightFeeLabel = '跨夜费';
 				item.manualDiscount = 0;
 				var balanceUsedFen = this.toFen(item.balance_used || goodsInfo.use_balance || (goodsInfo.pricing && goodsInfo.pricing.balance_deducted));
 				var payMethodNum = Number(item.pay_method || 0);
@@ -647,8 +654,17 @@
 					} else {
 						roomPrice = Number(item.original_amount || item.sku_price_real || item.pay_amount || 0);
 					}
+					var overnightFen = Number(pricing.overnight_fee || (goodsInfo.snapshot && goodsInfo.snapshot.overnight_fee) || goodsInfo.overnight_fee || 0);
+					if (isFinite(overnightFen) && overnightFen > 0) {
+						item.overnightFee = (overnightFen / 100).toFixed(2);
+						var ovLabel = (goodsInfo.snapshot && goodsInfo.snapshot.overnight_fee_label) || goodsInfo.overnight_fee_label || '跨夜费';
+						var ovPeople = Number(goodsInfo.overnight_fee_people || (goodsInfo.snapshot && goodsInfo.snapshot.overnight_fee_people) || 0);
+						item.overnightFeeLabel = ovPeople > 0 ? (ovLabel + '（' + ovPeople + '人）') : ovLabel;
+					} else {
+						overnightFen = 0;
+					}
 					item.roomPrice = (roomPrice / 100).toFixed(2);
-					item.originalPrice = ((roomPrice + addonsPrice) / 100).toFixed(2);
+					item.originalPrice = ((roomPrice + addonsPrice + overnightFen) / 100).toFixed(2);
 
 					// 优先使用服务端固化的会员折扣快照，避免会员升级后历史单明细失真
 					var savedMemberDiscount = goodsInfo._member_discount !== undefined && goodsInfo._member_discount !== null
@@ -1051,7 +1067,7 @@
 			formatTimeSlots(timeList) {
 				if (!timeList || timeList.length === 0) return '-';
 				return timeList.map(function(t) {
-					return t[0] + ':00 - ' + t[1] + ':00';
+					return OFFPEAK.formatHourRange(t[0], t[1], ' - ');
 				}).join('、');
 			},
 			formatTime(timeStr) {

@@ -21,6 +21,7 @@
 			<!-- 时段标签 -->
 			<view class="time-header">
 				<text class="time-hint">点击选择连续时段（可多选，再点可取消）</text>
+				<text class="time-overnight-hint" v-if="overnightHintText">{{ overnightHintText }}</text>
 			</view>
 
 			<!-- 时间选项 -->
@@ -33,8 +34,10 @@
 							:class="item.className"
 							@click="handleSelect(item.index,item.source)"
 						>
-							<text class="cell-offpeak-tag" v-if="item.isOffpeak && !item.isActive">闲时</text>
-							<text class="cell-time">{{item.begin}}~{{item.end}}</text>
+							<text class="cell-overnight-tag" v-if="item.isOvernight && !item.isActive">跨夜</text>
+							<text class="cell-nextday-tag" v-else-if="item.isNextDay && !item.isActive">次日</text>
+							<text class="cell-offpeak-tag" v-else-if="item.isOffpeak && !item.isActive">闲时</text>
+							<text class="cell-time">{{item.displayTime}}</text>
 							<text class="cell-status">{{item.statusLabel}}</text>
 							<view class="cell-check" v-if="item.isActive">
 								<text>✓</text>
@@ -104,7 +107,10 @@
 			endTime: { type: String, default: "22:00:00" },
 			appointTime: { type: Array, default: () => [] },
 			disableTimeSlot: { type: Array, default: () => [] },
-			offpeakHours: { type: Array, default: () => [] }
+			offpeakHours: { type: Array, default: () => [] },
+			overnightStartHour: { type: Number, default: 24 },
+			overnightFeePerPerson: { type: Number, default: 0 },
+			overnightFeeLabel: { type: String, default: '跨夜费' }
 		},
 		watch: {
 			appointTime: { handler() { this.initOnload(); } },
@@ -142,20 +148,44 @@
 					className: (index === this.dateActive ? 'active ' : '') + (item.date === this.nowDate ? 'today' : ''),
 				}));
 			},
+			overnightHintText() {
+				const fee = Number(this.overnightFeePerPerson || 0);
+				if (!isFinite(fee) || fee <= 0) return '';
+				const startH = Number(this.overnightStartHour || 24);
+				const yuan = (fee / 100).toFixed(2).replace(/\.?0+$/, '');
+				const startText = startH === 24 ? '00:00' : (startH > 24 ? ('次日0' + (startH - 24) + ':00') : (startH + ':00'));
+				return '🌙 结束达 ' + startText + ' 及之后，另按人头收 ¥' + yuan + '/人' + (this.overnightFeeLabel || '跨夜费');
+			},
 			timeViews() {
 				const offpeakList = Array.isArray(this.offpeakHours) ? this.offpeakHours : [];
+				const ovFee = Number(this.overnightFeePerPerson || 0);
+				const ovStart = Number(this.overnightStartHour || 24);
+				const pad2 = n => (n < 10 ? '0' + n : String(n));
 				return this.timeArr.map((item, index) => {
 					const hourNum = parseInt(String(item.begin || item.time || '').split(':')[0], 10);
+					const endHourNum = parseInt(String(item.end || '').split(':')[0], 10);
+					const isNextDay = isFinite(hourNum) && hourNum >= 24;
+					const isOvernight = !item.disable && ovFee > 0 && isFinite(endHourNum) && endHourNum >= ovStart;
 					const isOffpeak = !item.disable && isFinite(hourNum) && offpeakList.indexOf(hourNum) !== -1;
 					const isSelected = this.isQuantum || this.isMultiple ? item.isActive : index === this.timeActive;
+					let displayTime = item.begin + '~' + item.end;
+					if (isNextDay && isFinite(endHourNum)) {
+						displayTime = '次日' + pad2(hourNum - 24) + '~' + pad2(endHourNum - 24) + '点';
+					}
 					let className = '';
 					if (item.disable) className += 'disable ';
-					if (isOffpeak) className += 'offpeak ';
+					if (isOvernight) className += 'overnight ';
+					else if (isOffpeak) className += 'offpeak ';
 					if (isSelected) className += 'active selected';
-					const statusLabel = item.disable ? this.disableText : (isSelected ? '已选' : (isOffpeak ? '特惠可约' : '可约'));
+					const statusLabel = item.disable
+						? this.disableText
+						: (isSelected ? '已选' : (isOvernight ? '+跨夜费' : (isOffpeak ? '特惠可约' : '可约')));
 					return Object.assign({}, item, {
 						source: item,
+						isNextDay,
+						isOvernight,
 						isOffpeak,
+						displayTime,
 						statusLabel,
 						className: className.trim(),
 					});
@@ -511,8 +541,20 @@ $border: #EAE3DA;
 .time-header {
 	padding: 14rpx 28rpx 8rpx;
 	.time-hint {
+		display: block;
 		font-size: 22rpx;
 		color: $gray;
+	}
+	.time-overnight-hint {
+		display: block;
+		margin-top: 8rpx;
+		padding: 8rpx 14rpx;
+		border-radius: 10rpx;
+		background: #F4F0FF;
+		color: #5B3FA6;
+		font-size: 22rpx;
+		font-weight: 600;
+		line-height: 1.4;
 	}
 }
 
@@ -552,17 +594,29 @@ $border: #EAE3DA;
 	transition: all 0.2s;
 	min-height: 126rpx;
 
-	.cell-offpeak-tag {
+	.cell-offpeak-tag,
+	.cell-overnight-tag,
+	.cell-nextday-tag {
 		position: absolute;
 		top: 0;
 		left: 0;
 		padding: 2rpx 10rpx;
 		border-radius: 14rpx 0 10rpx 0;
-		background: #F6DFC7;
-		color: #A24A22;
 		font-size: 18rpx;
 		font-weight: 700;
 		line-height: 1.35;
+	}
+	.cell-offpeak-tag {
+		background: #F6DFC7;
+		color: #A24A22;
+	}
+	.cell-overnight-tag {
+		background: #E8E0FF;
+		color: #5B3FA6;
+	}
+	.cell-nextday-tag {
+		background: #E7EEF8;
+		color: #365C8D;
 	}
 
 	.cell-time {
@@ -585,6 +639,12 @@ $border: #EAE3DA;
 		background: #FFF9F2;
 		border-color: #EED5BE;
 		.cell-status { color: #B95730; font-weight: 600; }
+	}
+
+	&.overnight {
+		background: #FAF7FF;
+		border-color: #D7C8F5;
+		.cell-status { color: #5B3FA6; font-weight: 600; }
 	}
 
 	// 已约满

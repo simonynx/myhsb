@@ -53,6 +53,10 @@
                     <text class="price-discount-badge" v-if="detailPrice.discountText">{{ detailPrice.discountText }}</text>
                 </view>
             </view>
+            <view class="special-day-banner" v-if="specialDayNotice.visible">
+                <text class="special-day-banner-tag">{{ specialDayNotice.tag }}</text>
+                <text class="special-day-banner-text">{{ specialDayNotice.text }}</text>
+            </view>
             <view class="offpeak-hint" v-if="dayCoupleDeal && !panelPricing.hasSelection">
                 <text class="offpeak-hint-label">双人2小时 ¥{{ dayCoupleDeal.totalText }}起 · 含两人入场费</text>
                 <text class="offpeak-hint-text">{{ dayCoupleDeal.windowText }} · 不含可选加购</text>
@@ -109,7 +113,7 @@
                     v-for="(slot, si) in displaySlots"
                     :key="si"
                     class="slot-item"
-                    :class="[slot.statusClass, slot.isOffpeak ? 'offpeak' : '']"
+                    :class="slot.slotClass"
                 >
                     <text class="slot-time">{{ slot.shortHour }}</text>
                 </view>
@@ -256,6 +260,9 @@
                             :timeInterval="1"
                             :disableTimeSlot="disableTimeSlot"
                             :offpeakHours="currentOffpeakHours"
+                            :overnightStartHour="currentOvernightStartHour"
+                            :overnightFeePerPerson="currentOvernightFeePerPerson"
+                            :overnightFeeLabel="currentOvernightFeeLabel"
                             :beginTime="currentBeginTime"
                             :endTime="currentEndTime"
                             :selectedDate="currentSelectDate"
@@ -270,7 +277,7 @@
                     <view class="pf-info">
                         <text class="pf-label">{{ panelPricing.valid ? panelPricing.label : '请选择连续时段' }}</text>
                         <text class="pf-count" v-if="panelPricing.valid">包厢费 ¥{{ panelPricing.roomText }}</text>
-                        <text class="pf-entry" v-if="panelPricing.valid">另加 ¥{{ panelPricing.personText }}/人入场费</text>
+                        <text class="pf-entry" v-if="panelPricing.valid">{{ panelEntryHintText }}</text>
                     </view>
                     <view class="pf-btns">
                         <view class="pf-btn group" :class="panelPricing.valid ? '' : 'disabled'" @tap="panelPricing.valid && handleCreateGroup()">
@@ -306,6 +313,7 @@ export default {
             descLegacyHtml: '',
             room: {},
             availabilityByDate: {},
+            scheduleByDate: {},
             roomDate: '',
             currentSelectDate: '',
             currentBeginTime: '',
@@ -336,19 +344,61 @@ export default {
             });
             return hours;
         },
+        activeDaySchedule() {
+            const cached = this.scheduleByDate[this.currentSelectDate];
+            if (cached) return cached;
+            return OFFPEAK.resolveDaySchedule(this.room, this.currentSelectDate);
+        },
+        currentOvernightStartHour() {
+            return this.activeDaySchedule.overnight_start_hour || 24;
+        },
+        currentOvernightFeePerPerson() {
+            return this.activeDaySchedule.overnight_fee_per_person || 0;
+        },
+        currentOvernightFeeLabel() {
+            return this.activeDaySchedule.overnight_fee_label || '跨夜费';
+        },
+        specialDayNotice() {
+            const sc = this.activeDaySchedule;
+            if (!sc || !sc.is_special) return { visible: false };
+            const tag = sc.special_name || '特殊营业';
+            if (sc.note) return { visible: true, tag, text: sc.note };
+            const parts = ['当日营业至 ' + OFFPEAK.formatBusinessHour(sc.opening_hours_end, true)];
+            if (Number(sc.overnight_fee_per_person) > 0) {
+                parts.push('结束满 ' + OFFPEAK.formatBusinessHour(sc.overnight_start_hour, true) + ' 另收 ¥' + OFFPEAK.formatYuan(sc.overnight_fee_per_person) + '/人' + (sc.overnight_fee_label || '跨夜费'));
+            }
+            return { visible: true, tag, text: parts.join(' · ') };
+        },
+        panelEntryHintText() {
+            const p = this.panelPricing;
+            let text = '另加 ¥' + p.personText + '/人入场费';
+            if (p.overnight && p.overnight.slotTriggered) {
+                text += ' + ¥' + p.overnight.feePerPersonText + '/人' + p.overnight.label;
+            }
+            return text;
+        },
         displaySlots() {
             const blocked = this.availabilityByDate[this.currentSelectDate];
             if (!Array.isArray(blocked)) return [];
             const offpeakHours = this.currentOffpeakHours;
+            const sc = this.activeDaySchedule;
+            const hasOv = Number(sc.overnight_fee_per_person) > 0;
+            const ovStart = Number(sc.overnight_start_hour || 24);
             const slots = [];
             const today = this.currentSelectDate === OFFPEAK.dateKey(new Date());
             const currentHour = today ? new Date().getHours() : -1;
             for (let h = this.room.opening_hours_start; h < this.room.opening_hours_end; h++) {
                 const status = h <= currentHour ? 2 : blocked.indexOf(h) !== -1 ? 3 : 1;
+                const isOffpeak = status === 1 && offpeakHours.indexOf(h) !== -1;
+                const isOvernight = status === 1 && hasOv && (h + 1) >= ovStart;
+                const statusClass = this._getSlotClass(status);
+                const slotClass = [statusClass, isOvernight ? 'overnight' : (isOffpeak ? 'offpeak' : '')].filter(Boolean).join(' ');
                 slots.push({ start: h, end: h + 1, status: status,
-                    isOffpeak: status === 1 && offpeakHours.indexOf(h) !== -1,
-                    statusClass: this._getSlotClass(status),
-                    shortHour: String(h).padStart(2, '0'),
+                    isOffpeak: isOffpeak,
+                    isOvernight: isOvernight,
+                    statusClass: statusClass,
+                    slotClass: slotClass,
+                    shortHour: OFFPEAK.formatCompactHour(h),
                     displayTime: this.formatDisplayHour(h) });
             }
             return slots;
@@ -404,7 +454,7 @@ export default {
         },
         openHoursText() {
             if (this.room.opening_hours_start === undefined || this.room.opening_hours_end === undefined) return '--';
-            return this.formatDisplayHour(this.room.opening_hours_start) + '-' + this.formatDisplayHour(this.room.opening_hours_end);
+            return OFFPEAK.formatHourRange(this.room.opening_hours_start, this.room.opening_hours_end, '-');
         },
         availableSlotCount() {
             return this.displaySlots.filter(function(slot) { return slot.status === 1; }).length;
@@ -653,7 +703,7 @@ export default {
         // 通过 ID 加载房间数据（用于拼团详情等直接跳转场景）
         _loadRoomById(roomId) {
             uni.showLoading({ title: '加载中...' });
-            AUTH.getRoomDetail(this.token, roomId).then(res => {
+            AUTH.getRoomDetail(this.token, roomId, this.currentSelectDate).then(res => {
                 uni.hideLoading();
                 if (res && res._status === 0 && res.data) {
                     // 后端返回的 tags 是 $ 分隔字符串，转为 tagsArr 供模板使用
@@ -731,7 +781,7 @@ export default {
         },
 
         formatDisplayHour(h) {
-            return this._padHour(h || 0) + ':00';
+            return OFFPEAK.formatBusinessHour(h || 0, true);
         },
 
         formatTimeValue(h) {
@@ -748,6 +798,17 @@ export default {
             if (!date || !this.room.object_id) return;
             return AUTH.getRoomAppointments(this.token, this.room.object_id, date).then(res => {
                 if (!res || !res.data || !res.data.time_list) return;
+                if (res.data.day_schedule) {
+                    const sc = res.data.day_schedule;
+                    this.$set(this.scheduleByDate, date, sc);
+                    if (this.currentSelectDate === date) {
+                        this.$set(this.room, 'day_schedule', sc);
+                        this.$set(this.room, 'opening_hours_start', sc.opening_hours_start);
+                        this.$set(this.room, 'opening_hours_end', sc.opening_hours_end);
+                        this.currentBeginTime = this.formatTimeValue(sc.opening_hours_start);
+                        this.currentEndTime = this.formatTimeValue(sc.opening_hours_end);
+                    }
+                }
                 const blocked = [];
                 const disabled = [];
                 for (const key in res.data.time_list) {
@@ -1096,6 +1157,33 @@ page { background: $bg; padding-bottom: 120rpx; }
         text-decoration: line-through;
     }
 
+    .special-day-banner {
+        display: flex;
+        align-items: center;
+        gap: 12rpx;
+        margin-top: 14rpx;
+        padding: 12rpx 16rpx;
+        border-radius: 14rpx;
+        background: #F4F0FF;
+        border: 2rpx solid #C8B5F0;
+        .special-day-banner-tag {
+            flex-shrink: 0;
+            padding: 4rpx 12rpx;
+            border-radius: 10rpx;
+            background: #5B3FA6;
+            color: #FFFFFF;
+            font-size: 20rpx;
+            font-weight: 700;
+        }
+        .special-day-banner-text {
+            flex: 1;
+            font-size: 22rpx;
+            font-weight: 600;
+            color: #462D86;
+            line-height: 1.45;
+        }
+    }
+
     .offpeak-hint {
         display: flex;
         flex-direction: column;
@@ -1253,6 +1341,7 @@ page { background: $bg; padding-bottom: 120rpx; }
 
         &.available { background: #EAF6F2; color: #2D8A74; }
         &.offpeak.available { background: #FFF3D6; color: #C94B27; }
+        &.overnight.available { background: #F4F0FF; color: #5B3FA6; }
         &.booked { background: #F5ECEC; color: #BA8282; }
         &.past { background: #F2F0EC; color: #C4BDB5; }
     }

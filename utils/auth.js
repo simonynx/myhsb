@@ -198,8 +198,10 @@ function getRoomAppointments(token, roomId, date) {
   return request('/rooms/appointments/?room_id=' + roomId + '&date=' + date, 'GET', null, token);
 }
 
-function getRoomDetail(token, roomId) {
-  return request('/rooms/' + roomId, 'GET', null, token);
+function getRoomDetail(token, roomId, date) {
+  var url = '/rooms/' + roomId;
+  if (date) url += '?date=' + encodeURIComponent(date);
+  return request(url, 'GET', null, token);
 }
 
 function setUserProflie(token, phone, nickName, avatarUrl, gender, birthday, tags, subscribeAuthorized) {
