@@ -235,6 +235,18 @@ function getOrderList(status, token, extraParams) {
     if (extraParams.order_type !== undefined && extraParams.order_type !== null) {
       parts.push('order_type=' + encodeURIComponent(extraParams.order_type));
     }
+    if (extraParams.tab) {
+      parts.push('tab=' + encodeURIComponent(extraParams.tab));
+    }
+    if (extraParams.type_group) {
+      parts.push('type_group=' + encodeURIComponent(extraParams.type_group));
+    }
+    if (extraParams.summary_only) {
+      parts.push('summary_only=1');
+    }
+    if (extraParams.include_counts !== undefined && extraParams.include_counts !== null) {
+      parts.push('include_counts=' + (extraParams.include_counts ? '1' : '0'));
+    }
     if (extraParams.offset !== undefined && extraParams.offset !== null) {
       parts.push('offset=' + encodeURIComponent(extraParams.offset));
     }

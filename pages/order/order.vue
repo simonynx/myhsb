@@ -386,15 +386,23 @@
 				</view>
 			</view>
 
-			<!-- 底部已加载完提示 -->
-			<view class="list-end-tip" v-if="!hasMore">
-				<text>— 已显示全部 {{ currentOrders.length }} 笔订单 —</text>
+			<!-- 底部加载更多 / 已加载完提示 -->
+			<view class="load-more" v-if="isLoadingMore">
+				<text>正在加载更多订单...</text>
 			</view>
-			<view class="load-more" v-else>
-				<text>加载更多...</text>
+			<view class="load-more clickable" v-else-if="hasMore" @tap="loadMore">
+				<text>上拉或点击加载更多</text>
+			</view>
+			<view class="list-end-tip" v-else>
+				<text>— 已显示全部 {{ currentOrders.length }} 笔订单 —</text>
 			</view>
 			</view>
 		</scroll-view>
+
+		<!-- Tab 首次加载占位（避免切 Tab 时闪烁空态） -->
+		<view class="loading-state" v-else-if="isLoadingInitial">
+			<text class="loading-state-text">正在加载订单...</text>
+		</view>
 
 		<!-- 空状态 -->
 		<view class="empty-state" v-else-if="!hasLogin">
@@ -470,6 +478,8 @@
 		9: '线下补差',
 	};
 
+	const PAGE_SIZE = 20;
+
 	export default {
 		computed: {
 			...mapState(['hasLogin', 'userInfo', 'token', 'constance', 'siteTheme']),
@@ -481,8 +491,11 @@
 				var price = this.constance && this.constance.perler_upgrade_price;
 				return ((parseInt(price) || 3100) / 100).toFixed(0);
 			},
+			activeTab() {
+				return this.navList[this.tabCurrentIndex] || this.navList[0];
+			},
 			activeTabOrders() {
-				return (this.navList[this.tabCurrentIndex] && this.navList[this.tabCurrentIndex].orderList) || [];
+				return (this.activeTab && this.activeTab.orderList) || [];
 			},
 			unpaidCount() {
 				return (this.navList[1] && this.navList[1].count) || 0;
@@ -491,25 +504,35 @@
 				return this.hasLogin && this.tabCurrentIndex === 0 && this.unpaidCount > 0;
 			},
 			typeFilterOptions() {
+				var tab = this.activeTab;
 				var list = this.activeTabOrders;
-				if (!list.length) return [];
-				var counts = {};
-				for (var i = 0; i < list.length; i++) {
-					var meta = ORDER_TYPE_MAP[list[i].order_type];
-					var key = (meta && meta.filterKey) || 'other';
-					counts[key] = (counts[key] || 0) + 1;
+				var counts = null;
+				var totalCount = list.length;
+				if (this.serverPaginated && tab && tab.typeCounts && typeof tab.typeCounts === 'object') {
+					counts = tab.typeCounts;
+					totalCount = Number(tab.count || 0) || list.length;
+				} else {
+					if (!list.length) return [];
+					counts = {};
+					for (var i = 0; i < list.length; i++) {
+						var meta = ORDER_TYPE_MAP[list[i].order_type];
+						var key = (meta && meta.filterKey) || 'other';
+						counts[key] = (counts[key] || 0) + 1;
+					}
 				}
+				if (totalCount <= 0) return [];
 				var opts = [{
 					key: 'all',
-					label: '全部 ' + list.length,
+					label: '全部 ' + totalCount,
 					className: this.activeTypeFilter === 'all' ? 'type-pill active' : 'type-pill',
 				}];
 				for (var j = 0; j < TYPE_FILTER_ORDER.length; j++) {
 					var def = TYPE_FILTER_ORDER[j];
-					if (!counts[def.key]) continue;
+					var typeCnt = Number(counts[def.key] || 0);
+					if (!typeCnt) continue;
 					opts.push({
 						key: def.key,
-						label: def.label + ' ' + counts[def.key],
+						label: def.label + ' ' + typeCnt,
 						className: this.activeTypeFilter === def.key ? 'type-pill active' : 'type-pill',
 					});
 				}
@@ -518,6 +541,9 @@
 			currentOrders() {
 				var list = this.activeTabOrders;
 				if (this.activeTypeFilter === 'all') return list;
+				if (this.serverPaginated && this.activeTab && this.activeTab.loadedTypeGroup === this.activeTypeFilter) {
+					return list;
+				}
 				var targetKey = this.activeTypeFilter;
 				return list.filter(function(item) {
 					var meta = ORDER_TYPE_MAP[item.order_type];
@@ -547,7 +573,13 @@
 				return ids;
 			},
 			hasMore() {
-				return false; // 目前没有分页
+				return !!(this.activeTab && this.activeTab.hasMore);
+			},
+			isLoadingInitial() {
+				return !!(this.activeTab && this.activeTab.loading && this.currentOrders.length === 0);
+			},
+			isLoadingMore() {
+				return !!(this.activeTab && this.activeTab.loadingMore);
 			},
 		},
 		data() {
@@ -555,15 +587,17 @@
 				tabCurrentIndex: 0,
 				activeTypeFilter: 'all',
 				refreshing: false,
+				serverPaginated: false,
+				roomsCache: null,
 				targetOrderKey: '',
 				codeModalVisible: false,
 				codeModalOrder: null,
 				navList: [
-					{ state: -1, text: '全部', count: 0, orderList: [], loaded: false, tabClass: 'tab-item active', badgeClass: 'tab-count-muted', showBadge: false, badgeText: '' },
-					{ state: 0, text: '待付款', count: 0, orderList: [], loaded: false, tabClass: 'tab-item', badgeClass: 'tab-dot warn', showBadge: false, badgeText: '' },
-					{ state: 1, text: '待使用', count: 0, orderList: [], loaded: false, tabClass: 'tab-item', badgeClass: 'tab-dot ready', showBadge: false, badgeText: '' },
-					{ state: 2, text: '已完成', count: 0, orderList: [], loaded: false, tabClass: 'tab-item', badgeClass: 'tab-count-muted', showBadge: false, badgeText: '' },
-					{ state: 9, text: '已失效', count: 0, orderList: [], loaded: false, tabClass: 'tab-item', badgeClass: 'tab-count-muted', showBadge: false, badgeText: '' },
+					{ key: 'all', state: -1, text: '全部', count: 0, orderList: [], loaded: false, offset: 0, hasMore: false, loading: false, loadingMore: false, typeCounts: null, loadedTypeGroup: 'all', tabClass: 'tab-item active', badgeClass: 'tab-count-muted', showBadge: false, badgeText: '' },
+					{ key: 'unpaid', state: 0, text: '待付款', count: 0, orderList: [], loaded: false, offset: 0, hasMore: false, loading: false, loadingMore: false, typeCounts: null, loadedTypeGroup: 'all', tabClass: 'tab-item', badgeClass: 'tab-dot warn', showBadge: false, badgeText: '' },
+					{ key: 'pending_use', state: 1, text: '待使用', count: 0, orderList: [], loaded: false, offset: 0, hasMore: false, loading: false, loadingMore: false, typeCounts: null, loadedTypeGroup: 'all', tabClass: 'tab-item', badgeClass: 'tab-dot ready', showBadge: false, badgeText: '' },
+					{ key: 'finished', state: 2, text: '已完成', count: 0, orderList: [], loaded: false, offset: 0, hasMore: false, loading: false, loadingMore: false, typeCounts: null, loadedTypeGroup: 'all', tabClass: 'tab-item', badgeClass: 'tab-count-muted', showBadge: false, badgeText: '' },
+					{ key: 'invalid', state: 9, text: '已失效', count: 0, orderList: [], loaded: false, offset: 0, hasMore: false, loading: false, loadingMore: false, typeCounts: null, loadedTypeGroup: 'all', tabClass: 'tab-item', badgeClass: 'tab-count-muted', showBadge: false, badgeText: '' },
 				],
 			};
 		},
@@ -617,7 +651,20 @@
 				}
 			},
 			selectTypeFilter(key) {
-				this.activeTypeFilter = key || 'all';
+				var nextKey = key || 'all';
+				if (this.activeTypeFilter === nextKey) return;
+				this.activeTypeFilter = nextKey;
+				if (!this.serverPaginated) return;
+				var tab = this.activeTab;
+				if (!tab) return;
+				// 当前 Tab 已全量加载在内存时直接本地瞬时过滤，无需多余请求
+				if (!tab.hasMore && tab.loadedTypeGroup === 'all') return;
+				this.loadTabPage(this.tabCurrentIndex, {
+					reset: true,
+					silent: false,
+					typeGroup: nextKey,
+					includeCounts: false,
+				});
 			},
 			parseSlotDate(dateStr, hourVal) {
 				if (!dateStr) return null;
@@ -632,114 +679,295 @@
 				if (!isFinite(y) || !isFinite(m) || !isFinite(d) || !isFinite(h) || !isFinite(min)) return null;
 				return new Date(y, m - 1, d, h, min, 0, 0);
 			},
+			async ensureRoomsIfNeeded(orders) {
+				if (Array.isArray(this.roomsCache)) return this.roomsCache;
+				var needsRoomLookup = false;
+				for (var i = 0; i < orders.length; i++) {
+					var o = orders[i];
+					if (o && o.order_type === 1 && o.room_image === undefined) {
+						needsRoomLookup = true;
+						break;
+					}
+				}
+				if (!needsRoomLookup) return [];
+				var today = new Date();
+				var date = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+				var roomsRes = await AUTH.getRoomDataList(this.token, date).catch(function() { return null; });
+				var roomsData = roomsRes && roomsRes.data;
+				var rooms = Array.isArray(roomsData) ? roomsData : ((roomsData && roomsData.rooms) || []);
+				this.roomsCache = rooms;
+				return rooms;
+			},
+			prepareOrderItem(item, rooms) {
+				var goodsInfoStr = item.goods_info;
+				var goodsInfo = {};
+				if (typeof goodsInfoStr === 'string') {
+					try {
+						goodsInfo = JSON.parse(goodsInfoStr || '{}');
+					} catch (e) {
+						goodsInfo = {};
+					}
+				} else {
+					goodsInfo = goodsInfoStr || {};
+				}
+				item.goodsInfo = goodsInfo;
+				item.ticketVariant = item.ticket_variant || goodsInfo.ticket_variant || 'hall';
+				item.ticketName = item.ticket_name || goodsInfo.ticket_name || (item.ticketVariant === 'hall' ? '大厅入场券' : '拼豆体验票');
+				if (item.perler_upgrade_remaining !== undefined && item.perler_upgrade_remaining !== null) {
+					var serverRemaining = Math.max(0, Number(item.perler_upgrade_remaining) || 0);
+					item.perlerUpgradeRemaining = serverRemaining;
+					item.canPerlerUpgrade = serverRemaining > 0;
+				} else {
+					item.canPerlerUpgrade = false;
+				}
+				item.deletable = [2, 8, 9, 99].indexOf(Number(item.order_status)) !== -1;
+
+				if (item.order_type === 1) {
+					if (item.room_image !== undefined) {
+						item.room = {
+							object_id: goodsInfo.room_id || '',
+							name: item.room_name || goodsInfo.room_name || '包厢预约',
+							image1: item.room_image || '',
+						};
+					} else if (goodsInfo.room_id && rooms && rooms.length) {
+						item.room = this.getRoomById(rooms, goodsInfo.room_id);
+					}
+				}
+
+				var stateRes = this.orderStateExp(item);
+				item.stateTip = stateRes.stateTip;
+				item.stateTipColor = stateRes.stateTipColor;
+
+				this.computePriceDetails(item);
+				item.payMethodText = this.getPayMethodText(item);
+				item.refundable = this.canRefund(item);
+				this.buildOrderPresentation(item);
+				return item;
+			},
+			highlightTargetOrder(item) {
+				item.expanded = true;
+				item.detailToggleText = '收起明细';
+				item.detailToggleArrow = '▴';
+				item.isHighlighted = true;
+				item.cardClass = this.computeOrderCardClass(item);
+			},
+			applyServerTabCounts(tabCounts) {
+				if (!tabCounts || typeof tabCounts !== 'object') return;
+				for (var i = 0; i < this.navList.length; i++) {
+					var key = this.navList[i].key;
+					if (tabCounts[key] !== undefined && tabCounts[key] !== null) {
+						this.navList[i].count = Math.max(0, Number(tabCounts[key]) || 0);
+					}
+				}
+			},
+			adjustTypeCounts(tab, orderType, delta) {
+				if (!tab || !tab.typeCounts || typeof tab.typeCounts !== 'object') return;
+				var meta = ORDER_TYPE_MAP[orderType];
+				var key = meta && meta.filterKey;
+				if (!key) return;
+				var nextVal = Math.max(0, Number(tab.typeCounts[key] || 0) + delta);
+				if (nextVal > 0) tab.typeCounts[key] = nextVal;
+				else delete tab.typeCounts[key];
+			},
 			async refreshData(options) {
 				if (!this.hasLogin) return;
 				for (var i = 0; i < this.navList.length; i++) {
-					this.navList[i].orderList = [];
-					this.navList[i].loaded = false;
-					this.navList[i].count = 0;
+					var tab = this.navList[i];
+					tab.orderList = [];
+					tab.loaded = false;
+					tab.offset = 0;
+					tab.hasMore = false;
+					tab.loading = false;
+					tab.loadingMore = false;
+					tab.typeCounts = null;
+					tab.loadedTypeGroup = 'all';
 				}
-				await this.loadData(options);
+				await this.loadTabPage(this.tabCurrentIndex, Object.assign({
+					reset: true,
+					typeGroup: this.activeTypeFilter,
+					includeCounts: true,
+				}, options || {}));
 			},
 			async loadData(options) {
-				var silent = !!(options && options.silent);
-				if (!silent) uni.showLoading({ title: '加载中...' });
+				await this.loadTabPage(this.tabCurrentIndex, Object.assign({
+					reset: true,
+					typeGroup: this.activeTypeFilter,
+					includeCounts: true,
+				}, options || {}));
+			},
+			async loadTabPage(tabIndex, options) {
+				if (!this.hasLogin) return;
+				var opts = options || {};
+				var tab = this.navList[tabIndex];
+				if (!tab) return;
+				var reset = opts.reset !== false;
+				var silent = !!opts.silent;
+				var typeGroup = opts.typeGroup || (reset ? this.activeTypeFilter : (tab.loadedTypeGroup || this.activeTypeFilter)) || 'all';
+				var offset = reset ? 0 : Number(tab.offset || tab.orderList.length || 0);
+				var includeCounts = opts.includeCounts !== undefined ? !!opts.includeCounts : (reset && offset === 0);
+
+				this._loadSeq = (this._loadSeq || 0) + 1;
+				var seq = this._loadSeq;
+				tab._reqSeq = seq;
+
+				if (reset) tab.loading = true;
+				else tab.loadingMore = true;
+
+				if (!silent && reset) uni.showLoading({ title: '加载中...' });
 				try {
-					var today = new Date();
-					var date = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-					var results = await Promise.all([
-						AUTH.getRoomDataList(this.token, date).catch(function() { return null; }),
-						AUTH.getOrderList(-1, this.token),
-					]);
-					var roomsRes = results[0];
-					var orderRes = results[1];
-					var roomsData = roomsRes && roomsRes.data;
-					var rooms = Array.isArray(roomsData) ? roomsData : ((roomsData && roomsData.rooms) || []);
-					if (!orderRes) { if (!silent) uni.hideLoading(); return; }
+					var params = {
+						tab: tab.key,
+						offset: offset,
+						limit: PAGE_SIZE,
+						include_counts: includeCounts ? 1 : 0,
+					};
+					if (typeGroup && typeGroup !== 'all') {
+						params.type_group = typeGroup;
+					}
 
-					var orders = orderRes.data && orderRes.data.orders || [];
+					var orderRes = await AUTH.getOrderList(-1, this.token, params);
+					if (tab._reqSeq !== seq) return;
+					if (!orderRes || !orderRes.data) return;
 
-					var allList = this.navList[0];
-					var unpaidList = this.navList[1];
-					var pendingUseList = this.navList[2];
-					var finishedList = this.navList[3];
-					var invalidList = this.navList[4];
+					var payload = orderRes.data;
+					var orders = Array.isArray(payload.orders) ? payload.orders : [];
+					var rooms = await this.ensureRoomsIfNeeded(orders);
+					if (tab._reqSeq !== seq) return;
 
-					for (var j = 0; j < orders.length; j++) {
-						var item = orders[j];
-						var goodsInfoStr = item.goods_info;
-						var goodsInfo = {};
-						if (typeof goodsInfoStr === 'string') {
-							try {
-								goodsInfo = JSON.parse(goodsInfoStr || '{}');
-							} catch (e) {
-								goodsInfo = {};
+					var isServerPaginated = payload.has_more !== undefined || (payload.tab_counts && typeof payload.tab_counts === 'object');
+
+					if (isServerPaginated) {
+						this.serverPaginated = true;
+						var prepared = [];
+						for (var i = 0; i < orders.length; i++) {
+							prepared.push(this.prepareOrderItem(orders[i], rooms));
+						}
+						var needsLocalPerler = prepared.some(function(o) {
+							return o.perler_upgrade_remaining === undefined || o.perler_upgrade_remaining === null;
+						});
+						if (needsLocalPerler) {
+							this.applyPerlerUpgradeEligibility(prepared);
+						}
+
+						if (reset) {
+							tab.orderList = prepared;
+						} else {
+							var existingNos = {};
+							for (var ei = 0; ei < tab.orderList.length; ei++) {
+								existingNos[tab.orderList[ei].order_number] = true;
 							}
-						} else {
-							goodsInfo = goodsInfoStr || {};
-						}
-						item.goodsInfo = goodsInfo;
-						item.ticketVariant = item.ticket_variant || goodsInfo.ticket_variant || 'hall';
-						item.ticketName = item.ticket_name || goodsInfo.ticket_name || (item.ticketVariant === 'hall' ? '大厅入场券' : '拼豆体验票');
-						item.canPerlerUpgrade = false;
-						item.deletable = [2, 8, 9, 99].indexOf(Number(item.order_status)) !== -1;
-
-						if (item.order_type === 1 && goodsInfo.room_id) {
-							item.room = this.getRoomById(rooms, goodsInfo.room_id);
+							for (var pi = 0; pi < prepared.length; pi++) {
+								if (!existingNos[prepared[pi].order_number]) {
+									tab.orderList.push(prepared[pi]);
+								}
+							}
 						}
 
-						var { stateTip, stateTipColor } = this.orderStateExp(item);
-						item.stateTip = stateTip;
-						item.stateTipColor = stateTipColor;
+						tab.offset = payload.next_offset !== undefined ? Number(payload.next_offset) : (offset + orders.length);
+						tab.hasMore = !!payload.has_more;
+						tab.loaded = true;
+						tab.loadedTypeGroup = typeGroup;
 
-						this.computePriceDetails(item);
-						item.payMethodText = this.getPayMethodText(item);
-						item.refundable = this.canRefund(item);
-						this.buildOrderPresentation(item);
+						if (payload.tab_counts && typeof payload.tab_counts === 'object') {
+							this.applyServerTabCounts(payload.tab_counts);
+						}
+						if (payload.type_counts && typeof payload.type_counts === 'object') {
+							tab.typeCounts = payload.type_counts;
+						}
 
-						allList.orderList.push(item);
+						if (this.targetOrderKey) {
+							var targetKey = this.targetOrderKey;
+							this.targetOrderKey = '';
+							var matched = tab.orderList.find(function(o) {
+								return String(o.order_number || '') === targetKey || String(o.object_id || '') === targetKey;
+							});
+							if (!matched) {
+								var directRes = await AUTH.getOrderList(-1, this.token, { order_number: targetKey, limit: 1 }).catch(function() { return null; });
+								var directOrders = directRes && directRes.data && Array.isArray(directRes.data.orders) ? directRes.data.orders : [];
+								if (directOrders.length > 0) {
+									var directRooms = await this.ensureRoomsIfNeeded(directOrders);
+									matched = this.prepareOrderItem(directOrders[0], directRooms);
+									var allTab = this.navList[0];
+									if (!allTab.orderList.some(function(o) { return o.order_number === matched.order_number; })) {
+										allTab.orderList.unshift(matched);
+									}
+									allTab.loaded = true;
+									this.tabCurrentIndex = 0;
+									this.activeTypeFilter = 'all';
+								}
+							} else {
+								this.tabCurrentIndex = tabIndex;
+								this.activeTypeFilter = 'all';
+							}
+							if (matched) {
+								this.highlightTargetOrder(matched);
+							}
+						}
 
-						if (item.order_status === 0) {
-							unpaidList.orderList.push(item);
-						} else if (this.isPendingUseOrder(item)) {
-							pendingUseList.orderList.push(item);
-						} else if (this.isFinishedOrder(item)) {
-							finishedList.orderList.push(item);
-						} else {
-							invalidList.orderList.push(item);
+						this.ensureValidTypeFilter();
+						this.syncTabVisuals();
+					} else {
+						// 兼容旧版后端或测试 mock（未返回 has_more / tab_counts 时全量分桶）
+						this.serverPaginated = false;
+						for (var r = 0; r < this.navList.length; r++) {
+							this.navList[r].orderList = [];
+							this.navList[r].hasMore = false;
+							this.navList[r].typeCounts = null;
+							this.navList[r].loadedTypeGroup = 'all';
+						}
+						var allList = this.navList[0];
+						var unpaidList = this.navList[1];
+						var pendingUseList = this.navList[2];
+						var finishedList = this.navList[3];
+						var invalidList = this.navList[4];
+
+						for (var j = 0; j < orders.length; j++) {
+							var item = this.prepareOrderItem(orders[j], rooms);
+							allList.orderList.push(item);
+
+							if (item.order_status === 0) {
+								unpaidList.orderList.push(item);
+							} else if (this.isPendingUseOrder(item)) {
+								pendingUseList.orderList.push(item);
+							} else if (this.isFinishedOrder(item)) {
+								finishedList.orderList.push(item);
+							} else {
+								invalidList.orderList.push(item);
+							}
+						}
+
+						this.applyPerlerUpgradeEligibility(allList.orderList);
+
+						if (this.targetOrderKey) {
+							var legacyMatched = allList.orderList.find(function(o) {
+								return String(o.order_number || '') === this.targetOrderKey
+									|| String(o.object_id || '') === this.targetOrderKey;
+							}.bind(this));
+							if (legacyMatched) {
+								this.highlightTargetOrder(legacyMatched);
+								this.tabCurrentIndex = 0;
+								this.activeTypeFilter = 'all';
+							}
+							this.targetOrderKey = '';
+						}
+
+						this.syncTabCounts();
+
+						for (var k = 0; k < this.navList.length; k++) {
+							this.navList[k].loaded = true;
+							this.navList[k].offset = this.navList[k].orderList.length;
 						}
 					}
-
-					this.applyPerlerUpgradeEligibility(allList.orderList);
-
-					if (this.targetOrderKey) {
-						var matched = allList.orderList.find(function(o) {
-							return String(o.order_number || '') === this.targetOrderKey
-								|| String(o.object_id || '') === this.targetOrderKey;
-						}.bind(this));
-						if (matched) {
-							matched.expanded = true;
-							matched.detailToggleText = '收起明细';
-							matched.detailToggleArrow = '▴';
-							matched.isHighlighted = true;
-							matched.cardClass = this.computeOrderCardClass(matched);
-							this.tabCurrentIndex = 0;
-							this.activeTypeFilter = 'all';
-						}
-						this.targetOrderKey = '';
-					}
-
-					this.syncTabCounts();
-
-					for (var k = 0; k < this.navList.length; k++) {
-						this.navList[k].loaded = true;
-					}
-
 				} catch (e) {
 					console.error('加载订单失败:', e);
+				} finally {
+					if (tab._reqSeq === seq) {
+						tab.loading = false;
+						tab.loadingMore = false;
+					}
+					if (!silent && reset) uni.hideLoading();
+					this.startCountdown();
 				}
-				if (!silent) uni.hideLoading();
-				this.startCountdown();
 			},
 			computeOrderCardClass(item) {
 				var classes = ['order-card'];
@@ -1080,6 +1308,15 @@
 				}.bind(this));
 				if (!stillAvailable) {
 					this.activeTypeFilter = 'all';
+					var tab = this.activeTab;
+					if (this.serverPaginated && tab && tab.loadedTypeGroup !== 'all') {
+						this.loadTabPage(this.tabCurrentIndex, {
+							reset: true,
+							silent: true,
+							typeGroup: 'all',
+							includeCounts: true,
+						});
+					}
 				}
 			},
 			syncTabCounts() {
@@ -1141,6 +1378,7 @@
 				var todayText = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
 				for (var j = 0; j < orders.length; j++) {
 					var item = orders[j];
+					if (item.perler_upgrade_remaining !== undefined && item.perler_upgrade_remaining !== null) continue;
 					if (item.order_status !== 1) continue;
 					var sourceCount = 0;
 					if (item.order_type === 1 && String(item.goodsInfo.date || '') === todayText) {
@@ -1251,8 +1489,10 @@
 			startCountdown() {
 				var self = this;
 				this.clearCountdown();
-				var hasUnpaidWithEndTime = (this.navList[1] && this.navList[1].orderList || []).some(function(o) {
-					return o.order_status === 0 && !!o.end_time;
+				var hasUnpaidWithEndTime = this.navList.some(function(tab) {
+					return (tab.orderList || []).some(function(o) {
+						return o.order_status === 0 && !!o.end_time;
+					});
 				});
 				if (!hasUnpaidWithEndTime) return;
 				var tick = function() {
@@ -1287,8 +1527,10 @@
 					if (activeCount === 0) self.clearCountdown();
 				};
 				tick();
-				var stillActive = (this.navList[1] && this.navList[1].orderList || []).some(function(o) {
-					return o.order_status === 0 && o.end_time && !o.isExpiredUnpaid;
+				var stillActive = this.navList.some(function(tab) {
+					return (tab.orderList || []).some(function(o) {
+						return o.order_status === 0 && o.end_time && !o.isExpiredUnpaid;
+					});
 				});
 				if (stillActive) {
 					this.countdownTimer = setInterval(tick, 1000);
@@ -1305,11 +1547,17 @@
 				this.tabCurrentIndex = index;
 				this.activeTypeFilter = 'all';
 				this.syncTabVisuals();
-				if (!this.navList[index].loaded) {
-					this.loadData();
+				var tab = this.navList[index];
+				if (!tab.loaded || (this.serverPaginated && tab.loadedTypeGroup !== 'all')) {
+					this.loadTabPage(index, { reset: true, silent: false, typeGroup: 'all', includeCounts: true });
 				}
 			},
-			loadMore() {},
+			loadMore() {
+				if (!this.hasLogin) return;
+				var tab = this.activeTab;
+				if (!tab || !tab.hasMore || tab.loading || tab.loadingMore) return;
+				this.loadTabPage(this.tabCurrentIndex, { reset: false, silent: true, includeCounts: false });
+			},
 			goPay(item) {
 				if (item && item.isExpiredUnpaid) {
 					uni.showToast({ title: '订单已超时，正在刷新状态', icon: 'none' });
@@ -1357,10 +1605,29 @@
 							item.statusClass = self.getOrderStatusClass(item);
 							item.cardClass = self.computeOrderCardClass(item);
 							var unpaidIdx = self.navList[1].orderList.findIndex(function(o) { return o.order_number === item.order_number; });
-							if (unpaidIdx !== -1) self.navList[1].orderList.splice(unpaidIdx, 1);
-							var existsInInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
-							if (!existsInInvalid) self.navList[4].orderList.unshift(item);
-							self.syncTabCounts();
+							if (unpaidIdx !== -1) {
+								self.navList[1].orderList.splice(unpaidIdx, 1);
+								self.navList[1].offset = Math.max(0, Number(self.navList[1].offset || 0) - 1);
+							}
+							if (self.serverPaginated) {
+								self.navList[1].count = Math.max(0, Number(self.navList[1].count || 0) - 1);
+								self.navList[4].count = Number(self.navList[4].count || 0) + 1;
+								self.adjustTypeCounts(self.navList[1], item.order_type, -1);
+								self.adjustTypeCounts(self.navList[4], item.order_type, 1);
+								if (self.navList[4].loaded) {
+									var existsPagInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
+									if (!existsPagInvalid) {
+										self.navList[4].orderList.unshift(item);
+										self.navList[4].offset = Number(self.navList[4].offset || 0) + 1;
+									}
+								}
+								self.ensureValidTypeFilter();
+								self.syncTabVisuals();
+							} else {
+								var existsInInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
+								if (!existsInInvalid) self.navList[4].orderList.unshift(item);
+								self.syncTabCounts();
+							}
 							self.getUserInfo(true).catch(function() {});
 							uni.showToast({ title: '订单已取消', icon: 'none' });
 						}).catch(function(err) {
@@ -1384,12 +1651,25 @@
 								uni.showToast({ title: self.extractErrorMessage(res, '删除订单失败'), icon: 'none' });
 								return;
 							}
+							var bucketIdx = item.order_status === 0 ? 1 : (self.isPendingUseOrder(item) ? 2 : (self.isFinishedOrder(item) ? 3 : 4));
 							for (var i = 0; i < self.navList.length; i++) {
 								var list = self.navList[i].orderList;
 								var idx = list.findIndex(function(o) { return o.order_number === item.order_number; });
-								if (idx !== -1) list.splice(idx, 1);
+								if (idx !== -1) {
+									list.splice(idx, 1);
+									self.navList[i].offset = Math.max(0, Number(self.navList[i].offset || 0) - 1);
+								}
 							}
-							self.syncTabCounts();
+							if (self.serverPaginated) {
+								self.navList[0].count = Math.max(0, Number(self.navList[0].count || 0) - 1);
+								self.navList[bucketIdx].count = Math.max(0, Number(self.navList[bucketIdx].count || 0) - 1);
+								self.adjustTypeCounts(self.navList[0], item.order_type, -1);
+								self.adjustTypeCounts(self.navList[bucketIdx], item.order_type, -1);
+								self.ensureValidTypeFilter();
+								self.syncTabVisuals();
+							} else {
+								self.syncTabCounts();
+							}
 							uni.showToast({ title: '记录已删除', icon: 'none' });
 						}).catch(function(err) {
 							uni.hideLoading();
@@ -1449,6 +1729,7 @@
 								return;
 							}
 							var refundResult = res.data || {};
+							var prevBucketIdx = self.isPendingUseOrder(item) ? 2 : 3;
 							item.order_status = refundResult.refund_status === 'SUCCESS' ? 6 : 10;
 							item.refundable = false;
 							item.canPerlerUpgrade = false;
@@ -1462,11 +1743,30 @@
 							[2, 3].forEach(function(tabIdx) {
 								var list = self.navList[tabIdx].orderList;
 								var idx = list.findIndex(function(o) { return o.order_number === item.order_number; });
-								if (idx !== -1) list.splice(idx, 1);
+								if (idx !== -1) {
+									list.splice(idx, 1);
+									self.navList[tabIdx].offset = Math.max(0, Number(self.navList[tabIdx].offset || 0) - 1);
+								}
 							});
-							var existsInInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
-							if (!existsInInvalid) self.navList[4].orderList.unshift(item);
-							self.syncTabCounts();
+							if (self.serverPaginated) {
+								self.navList[prevBucketIdx].count = Math.max(0, Number(self.navList[prevBucketIdx].count || 0) - 1);
+								self.navList[4].count = Number(self.navList[4].count || 0) + 1;
+								self.adjustTypeCounts(self.navList[prevBucketIdx], item.order_type, -1);
+								self.adjustTypeCounts(self.navList[4], item.order_type, 1);
+								if (self.navList[4].loaded) {
+									var existsPagRefund = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
+									if (!existsPagRefund) {
+										self.navList[4].orderList.unshift(item);
+										self.navList[4].offset = Number(self.navList[4].offset || 0) + 1;
+									}
+								}
+								self.ensureValidTypeFilter();
+								self.syncTabVisuals();
+							} else {
+								var existsInInvalid = self.navList[4].orderList.some(function(o) { return o.order_number === item.order_number; });
+								if (!existsInInvalid) self.navList[4].orderList.unshift(item);
+								self.syncTabCounts();
+							}
 							self.getUserInfo(true).catch(function() {});
 							uni.showToast({
 								title: refundResult.message || '退款申请已提交',
@@ -2272,13 +2572,32 @@ page {
 	color: #8B8178;
 }
 
-/* 列表结尾与空状态 */
+/* 列表结尾、加载占位与空状态 */
 .list-end-tip,
 .load-more {
 	text-align: center;
 	padding: 24rpx 0 12rpx;
 	font-size: 21rpx;
 	color: #A89E94;
+}
+
+.load-more.clickable {
+	color: #2D8A74;
+	font-weight: 700;
+}
+
+.loading-state {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 80rpx 40rpx 140rpx;
+}
+
+.loading-state-text {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #9A9087;
 }
 
 .empty-state {

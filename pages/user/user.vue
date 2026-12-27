@@ -1035,8 +1035,14 @@
 			async loadOrderCounts() {
 				if (!this.hasLogin) return;
 				try {
-					const res = await AUTH.getOrderList(-1, this.token);
-					const orders = res && res.data && res.data.orders ? res.data.orders : [];
+					const res = await AUTH.getOrderList(-1, this.token, { summary_only: 1 });
+					const data = res && res.data ? res.data : {};
+					if (data.tab_counts && typeof data.tab_counts === 'object') {
+						this.orderCounts.waitPay = Number(data.tab_counts.unpaid || 0);
+						this.orderCounts.waitUse = Number(data.tab_counts.pending_use || 0);
+						return;
+					}
+					const orders = Array.isArray(data.orders) ? data.orders : [];
 					this.orderCounts.waitPay = orders.filter(function(item) { return item.order_status === 0; }).length;
 					this.orderCounts.waitUse = orders.filter(function(item) {
 						return item.order_status === 1 && (this.isPendingAppointment(item) || this.isPendingTicket(item));
