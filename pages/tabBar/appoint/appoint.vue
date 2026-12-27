@@ -668,17 +668,26 @@ export default {
                 }});
                 return;
             }
-            const times = this.$refs.timesComponent && this.$refs.timesComponent.getSelection();
+            const selectedTimes = this.$refs.timesComponent && this.$refs.timesComponent.getSelection();
+            const times = this.getContinuousBookingTimes(selectedTimes);
             if (!times || !times.length) {
-                uni.showToast({ title: '请先选择预约时段', icon: 'none' });
+                if (!selectedTimes || !selectedTimes.length) {
+                    uni.showToast({ title: '请先选择预约时段', icon: 'none' });
+                }
                 return;
             }
             const first = times[0];
             const last = times[times.length - 1];
             const beginTime = first.item[0].split(' ')[1].substring(0, 5);
-            const endTime = last.item[1].split(' ')[1].substring(0, 5);
+            let endTime = last.item[1].split(' ')[1].substring(0, 5);
+            const beginHour = parseInt(beginTime.split(':')[0], 10);
+            let endHour = parseInt(endTime.split(':')[0], 10);
+            if (endHour === 0 && beginHour > 0) {
+                endHour = 24;
+                endTime = '24:00';
+            }
             const room = this.currentSelectItem;
-            const duration = Math.max(1, parseInt(endTime.split(':')[0]) - parseInt(beginTime.split(':')[0]));
+            const duration = Math.max(1, endHour - beginHour);
             const timeList = times.map(t => t.item[0].split(' ')[1].substring(0, 5) + '~' + t.item[1].split(' ')[1].substring(0, 5));
             AUTH.trackEvent({
                 event: 'group_create_entry_click',
@@ -689,7 +698,7 @@ export default {
                 begin_time: beginTime,
             }, this.token).catch(() => {});
             const groupQuote = OFFPEAK.priceAppointment(room, this.currentSelectDate,
-                [[parseInt(beginTime.split(':')[0]), parseInt(endTime.split(':')[0])]]);
+                [[beginHour, endHour]]);
             const query = 'room_id=' + room.object_id
                 + '&room_name=' + encodeURIComponent(room.name || '')
                 + '&room_image=' + encodeURIComponent(room.image1 || '')

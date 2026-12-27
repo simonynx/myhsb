@@ -92,7 +92,7 @@
 					</view>
 					<view class="detail-row" v-if="item.expire_at">
 						<text class="detail-label">有效期至</text>
-						<text class="detail-value">{{ formatDate(item.expire_at) }}</text>
+						<text class="detail-value">{{ item.formattedExpireAt }}</text>
 					</view>
 				</view>
 
@@ -124,7 +124,7 @@
 					</view>
 					<view class="detail-row">
 						<text class="detail-label">预约时段</text>
-						<text class="detail-value">{{ formatTimeSlots(item.goodsInfo.time_list) }}</text>
+						<text class="detail-value">{{ item.formattedTimeSlots }}</text>
 					</view>
 					<view class="detail-row">
 						<text class="detail-label">预约人数</text>
@@ -142,7 +142,7 @@
 					<view class="detail-row" v-if="item.goodsInfo.addons && item.goodsInfo.addons.length > 0">
 						<text class="detail-label">增值服务</text>
 						<view class="detail-value addon-tags">
-							<text class="addon-tag" v-for="(a, ai) in item.goodsInfo.addons" :key="ai">{{ formatAddonName(a.name) }}{{ a.price ? ' +¥' + formatAddonPrice(a.price) : '' }}</text>
+							<text class="addon-tag" v-for="(a, ai) in item.goodsInfo.addons" :key="ai">{{ a.displayName }}{{ a.displayPriceText }}</text>
 						</view>
 					</view>
 				</view>
@@ -224,9 +224,13 @@
 
 				<!-- 价格明细 -->
 				<view class="price-section">
-					<view class="price-row" v-if="item.room && item.goodsInfo">
+					<view class="price-row" v-if="item.order_type === 1 && item.goodsInfo">
 						<text class="price-label">房间费用</text>
 						<text class="price-value">¥{{ item.roomPrice }}</text>
+					</view>
+					<view class="price-row" v-if="item.order_type === 6 && item.originalPrice > 0">
+						<text class="price-label">门票金额</text>
+						<text class="price-value">¥{{ item.originalPrice }}</text>
 					</view>
 					<view class="price-row" v-if="item.addonsPrice > 0 && item.order_type !== 4">
 						<text class="price-label">增值服务</text>
@@ -256,6 +260,10 @@
 						<text class="price-label">会员折扣</text>
 						<text class="price-value discount">-¥{{ item.memberDiscount }}</text>
 					</view>
+					<view class="price-row" v-if="item.manualDiscount > 0">
+						<text class="price-label">店员减免</text>
+						<text class="price-value discount">-¥{{ item.manualDiscount }}</text>
+					</view>
 					<view class="price-row" v-if="item.pointsDeduction > 0">
 						<text class="price-label">积分抵扣</text>
 						<text class="price-value discount">-¥{{ item.pointsDeduction }}</text>
@@ -263,6 +271,14 @@
 					<view class="price-row" v-if="item.couponDiscount > 0">
 						<text class="price-label">优惠券</text>
 						<text class="price-value discount">-¥{{ item.couponDiscount }}</text>
+					</view>
+					<view class="price-row" v-if="item.balanceDeductText">
+						<text class="price-label">余额抵扣</text>
+						<text class="price-value discount">-¥{{ item.balanceDeductText }}</text>
+					</view>
+					<view class="price-row" v-if="item.channelPayText">
+						<text class="price-label">现金实付</text>
+						<text class="price-value">¥{{ item.channelPayText }}</text>
 					</view>
 					<view class="price-row">
 						<text class="price-label">支付方式</text>
@@ -277,7 +293,7 @@
 
 				<view class="order-scan-footer">
 					<view class="scan-meta">
-						<text class="create-time">{{ formatTime(item.created_at) }}</text>
+						<text class="create-time">{{ item.formattedCreatedAt }}</text>
 						<text class="pay-method">{{ item.payMethodText }}</text>
 					</view>
 					<view class="scan-total">
@@ -324,6 +340,11 @@
 		</scroll-view>
 
 		<!-- 空状态 -->
+		<view class="empty-state" v-else-if="!hasLogin">
+			<text class="empty-icon">单</text>
+			<text class="empty-text">登录后查看您的订单记录</text>
+			<button class="empty-btn" @tap="loginAndLoad">立即登录</button>
+		</view>
 		<view class="empty-state" v-else>
 			<text class="empty-icon">单</text>
 			<text class="empty-text">暂无相关订单</text>
@@ -417,6 +438,11 @@
 				],
 			};
 		},
+		watch: {
+			hasLogin(val) {
+				if (val) this.refreshData();
+			},
+		},
 		onLoad(options) {
 			if (options && options.state !== undefined) {
 				var stateIndex = parseInt(options.state);
@@ -439,8 +465,28 @@
 			this.clearCountdown();
 		},
 		methods: {
-			...mapActions(['getUserInfo']),
+			...mapActions(['getUserInfo', 'loginAndRegister']),
 			formatDate: formatDate,
+			loginAndLoad() {
+				this.loginAndRegister().then(() => {
+					this.refreshData();
+				}).catch(() => {
+					uni.showToast({ title: '登录失败，请重试', icon: 'none' });
+				});
+			},
+			parseSlotDate(dateStr, hourVal) {
+				if (!dateStr) return null;
+				var parts = String(dateStr).split('-');
+				if (parts.length !== 3) return null;
+				var y = parseInt(parts[0], 10);
+				var m = parseInt(parts[1], 10);
+				var d = parseInt(parts[2], 10);
+				var timeParts = String(hourVal || '0').split(':');
+				var h = parseInt(timeParts[0], 10);
+				var min = parseInt(timeParts[1] || '0', 10);
+				if (!isFinite(y) || !isFinite(m) || !isFinite(d) || !isFinite(h) || !isFinite(min)) return null;
+				return new Date(y, m - 1, d, h, min, 0, 0);
+			},
 			async refreshData() {
 				if (!this.hasLogin) return;
 				// 重置所有tab数据
@@ -456,11 +502,14 @@
 				try {
 					var today = new Date();
 					var date = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-					var roomsRes = await AUTH.getRoomDataList(this.token, date);
-					var rooms = roomsRes && roomsRes.data && roomsRes.data.rooms || [];
-
-					// 获取所有订单（state=-1 获取全部）
-					var orderRes = await AUTH.getOrderList(-1, this.token);
+					var results = await Promise.all([
+						AUTH.getRoomDataList(this.token, date).catch(function() { return null; }),
+						AUTH.getOrderList(-1, this.token),
+					]);
+					var roomsRes = results[0];
+					var orderRes = results[1];
+					var roomsData = roomsRes && roomsRes.data;
+					var rooms = Array.isArray(roomsData) ? roomsData : ((roomsData && roomsData.rooms) || []);
 					if (!orderRes) { uni.hideLoading(); return; }
 
 					var orders = orderRes.data && orderRes.data.orders || [];
@@ -563,8 +612,20 @@
 				var addonsPrice = 0;
 				for (var i = 0; i < addons.length; i++) {
 					addonsPrice += addons[i].price || 0;
+					addons[i].displayName = this.formatAddonName(addons[i].name);
+					addons[i].displayPriceText = addons[i].price ? ' +¥' + this.formatAddonPrice(addons[i].price) : '';
 				}
 				item.addonsPrice = (addonsPrice / 100).toFixed(2);
+				item.manualDiscount = 0;
+				var balanceUsedFen = this.toFen(item.balance_used || goodsInfo.use_balance || (goodsInfo.pricing && goodsInfo.pricing.balance_deducted));
+				var payMethodNum = Number(item.pay_method || 0);
+				if (balanceUsedFen > 0 && payMethodNum !== 0 && payMethodNum !== 1 && [1, 3, 4, 6].indexOf(Number(item.order_type)) !== -1) {
+					item.balanceDeductText = this.formatFen(balanceUsedFen);
+					item.channelPayText = this.formatFen(Math.max(0, payAmount - balanceUsedFen));
+				} else {
+					item.balanceDeductText = '';
+					item.channelPayText = '';
+				}
 
 				if (item.order_type === 1) {
 					item.subscriptionDeductions = this.buildSubscriptionDeductions(goodsInfo, item.room);
@@ -635,6 +696,7 @@
 					item.roomPrice = item.originalPrice;
 					item.addonsPrice = (offlineAddonsPrice / 100).toFixed(2);
 					item.memberDiscount = goodsInfo._member_discount ? (goodsInfo._member_discount / 100).toFixed(2) : 0;
+					item.manualDiscount = goodsInfo._manual_discount ? (goodsInfo._manual_discount / 100).toFixed(2) : 0;
 					item.pointsDeduction = goodsInfo._points_deducted ? (goodsInfo._points_deducted / 100).toFixed(2) : 0;
 					item.couponDiscount = goodsInfo._coupon_discount ? (goodsInfo._coupon_discount / 100).toFixed(2) : 0;
 				} else if (item.order_type === 6) {
@@ -644,7 +706,8 @@
 					item.roomPrice = ((ticketPrice * ticketCount) / 100).toFixed(2);
 					item.originalPrice = item.roomPrice;
 					item.subscriptionDeductions = this.buildSubscriptionDeductions(goodsInfo, null);
-					item.memberDiscount = 0;
+					var ticketMemberDiscount = goodsInfo._member_discount || (goodsInfo.pricing && goodsInfo.pricing.member_discount) || 0;
+					item.memberDiscount = ticketMemberDiscount > 0 ? (ticketMemberDiscount / 100).toFixed(2) : 0;
 					item.pointsDeduction = goodsInfo._points_deducted ? (goodsInfo._points_deducted / 100).toFixed(2) : 0;
 					item.couponDiscount = goodsInfo._coupon_discount ? (goodsInfo._coupon_discount / 100).toFixed(2) : 0;
 				} else if (item.order_type === 7) {
@@ -784,9 +847,12 @@
 				item.typeName = this.getOrderTypeName(item);
 				item.statusClass = this.getOrderStatusClass(item);
 				item.summaryTitle = item.typeName;
+				item.formattedExpireAt = item.expire_at ? this.formatDate(item.expire_at) : '';
+				item.formattedTimeSlots = this.formatTimeSlots(goodsInfo.time_list);
+				item.formattedCreatedAt = this.formatTime(item.created_at);
 
 				if (item.order_type === 1) {
-					item.summaryTitle = item.room && item.room.name || '包厢预约';
+					item.summaryTitle = (item.room && item.room.name) || goodsInfo.room_name || item.room_name || '包厢预约';
 					addRow('date', '日期', goodsInfo.date);
 					addRow('time', '时段', this.formatTimeSlots(goodsInfo.time_list));
 					addRow('people', '人数', goodsInfo.user_count ? goodsInfo.user_count + '人' : '');
@@ -910,9 +976,9 @@
 					var slots = goodsInfo.time_list || item.time_list || [];
 					if (!date || !slots.length) return false;
 					var lastSlot = slots[slots.length - 1];
-					if (!lastSlot || !lastSlot[1]) return false;
-					var end = new Date((date + ' ' + lastSlot[1] + ':00').replace(/-/g, '/'));
-					return isFinite(end.getTime()) && end.getTime() >= Date.now();
+					if (!lastSlot || lastSlot[1] === undefined || lastSlot[1] === null || lastSlot[1] === '') return false;
+					var end = this.parseSlotDate(date, lastSlot[1]);
+					return !!end && isFinite(end.getTime()) && end.getTime() >= Date.now();
 				}
 				if (type !== 6) return false;
 				var variant = item.ticketVariant || item.ticket_variant || goodsInfo.ticket_variant;
@@ -966,9 +1032,9 @@
 				var timeList = goodsInfo.time_list || item.time_list || [];
 				if (!dateStr || !timeList.length) return false;
 				var lastSlot = timeList[timeList.length - 1];
-				if (!lastSlot || !lastSlot[1]) return false;
-				var apptEndStr = dateStr + ' ' + lastSlot[1] + ':00';
-				var apptEndTime = new Date(apptEndStr.replace(/-/g, '/'));
+				if (!lastSlot || lastSlot[1] === undefined || lastSlot[1] === null || lastSlot[1] === '') return false;
+				var apptEndTime = this.parseSlotDate(dateStr, lastSlot[1]);
+				if (!apptEndTime || !isFinite(apptEndTime.getTime())) return false;
 				return apptEndTime.getTime() < Date.now();
 			},
 			isExpiredTime(value) {
@@ -995,10 +1061,15 @@
 			startCountdown() {
 				var self = this;
 				this.clearCountdown();
-				this.countdownTimer = setInterval(function() {
+				var hasUnpaidWithEndTime = (this.navList[1] && this.navList[1].orderList || []).some(function(o) {
+					return o.order_status === 0 && !!o.end_time;
+				});
+				if (!hasUnpaidWithEndTime) return;
+				var tick = function() {
 					var now = Date.now();
 					var lists = self.navList;
 					var updated = false;
+					var activeCount = 0;
 					for (var i = 0; i < lists.length; i++) {
 						var orders = lists[i].orderList;
 						for (var j = 0; j < orders.length; j++) {
@@ -1010,6 +1081,7 @@
 							if (expired) {
 								text = '已超时';
 							} else {
+								activeCount++;
 								var mm = Math.floor(left / 60000);
 								var ss = Math.floor((left % 60000) / 1000);
 								text = '剩余 ' + mm + ' 分 ' + (ss < 10 ? '0' : '') + ss + ' 秒';
@@ -1022,7 +1094,15 @@
 						}
 					}
 					if (updated) self.$forceUpdate();
-				}, 1000);
+					if (activeCount === 0) self.clearCountdown();
+				};
+				tick();
+				var stillActive = (this.navList[1] && this.navList[1].orderList || []).some(function(o) {
+					return o.order_status === 0 && o.end_time && !o.isExpiredUnpaid;
+				});
+				if (stillActive) {
+					this.countdownTimer = setInterval(tick, 1000);
+				}
 			},
 			clearCountdown() {
 				if (this.countdownTimer) {
@@ -1046,8 +1126,8 @@
 					this.refreshData();
 					return;
 				}
-				var url = '/pages/order/payment?parent_sn=' + encodeURIComponent(item.order_number) + '&entry=2&data=' + encodeURIComponent(JSON.stringify(item));
-				uni.redirectTo({ url: url });
+				var url = '/pages/order/payment?parent_sn=' + encodeURIComponent(item.order_number) + '&entry=2';
+				uni.navigateTo({ url: url });
 			},
 			goAppoint() {
 				uni.switchTab({ url: '/pages/tabBar/appoint/appoint' });
@@ -1126,16 +1206,18 @@
 				});
 			},
 			canRefund(item) {
-				// 预约订单(order_type===1)可退款，且距预约开始需超过1小时
+				// 预约订单(order_type===1)可退款，且距预约开始需超过1小时；拼团成团生成的影子预约单不可单独退款
 				if (item.order_type === 1) {
 					var goodsInfo = item.goodsInfo || {};
+					var context = goodsInfo.context || goodsInfo;
+					if (goodsInfo.group_shadow_order || context.group_shadow_order) return false;
 					var dateStr = goodsInfo.date || item.date;
 					var timeList = goodsInfo.time_list || item.time_list || [];
 					if (!dateStr || !timeList.length) return false;
 					var firstSlot = timeList[0];
-					if (!firstSlot || !firstSlot[0]) return false;
-					var apptStr = dateStr + ' ' + firstSlot[0] + ':00';
-					var apptTime = new Date(apptStr.replace(/-/g, '/'));
+					if (!firstSlot || firstSlot[0] === undefined || firstSlot[0] === null || firstSlot[0] === '') return false;
+					var apptTime = this.parseSlotDate(dateStr, firstSlot[0]);
+					if (!apptTime || !isFinite(apptTime.getTime())) return false;
 					var now = new Date();
 					return apptTime.getTime() - now.getTime() > 3600000;
 				}
@@ -1156,9 +1238,12 @@
 				var self = this;
 				var goodsInfo = item.goodsInfo || {};
 				var refundInfo = [];
+				if (item.subscriptionDeductions && item.subscriptionDeductions.length > 0) refundInfo.push('次卡/月卡额度');
 				if (goodsInfo.use_balance) refundInfo.push('余额');
 				if (goodsInfo.use_points) refundInfo.push(goodsInfo.use_points + '积分');
 				if (goodsInfo._coupon_id) refundInfo.push('优惠券');
+				var payMethod = Number(item.pay_method || 0);
+				if (payMethod === 2 || payMethod === 3) refundInfo.push('实付原路退回');
 				var msg = '确定申请退款？' + (refundInfo.length ? '\n退款将返还：' + refundInfo.join('、') : '');
 				uni.showModal({
 					title: '申请退款',

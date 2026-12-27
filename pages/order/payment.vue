@@ -15,7 +15,7 @@
                 <view class="amount-label">订单合计</view>
                 <view class="amount-price">
                     <text class="yuan">¥</text>
-                    <text class="price">{{ formatMoney(orderTotalAmount) }}</text>
+                    <text class="price">{{ orderTotalAmountText }}</text>
                 </view>
                 <view class="order-no">订单号 {{ order.order_number }}</view>
                 <view class="order-info" v-if="order.order_type === 4">
@@ -37,15 +37,15 @@
                 <view class="section-title">订单明细</view>
                 <view class="detail-row" v-if="orderBaseAmount > 0">
                     <text class="detail-label">基础消费</text>
-                    <text class="detail-value">¥{{ formatMoney(orderBaseAmount) }}</text>
+                    <text class="detail-value">¥{{ orderBaseAmountText }}</text>
                 </view>
-                <view class="detail-row discount" v-for="deduct in orderSubscriptionDeductions" :key="deduct.key">
+                <view class="detail-row discount" v-for="deduct in decoratedSubscriptionDeductions" :key="deduct.key">
                     <text class="detail-label">{{ deduct.label }}</text>
-                    <text class="detail-value">-¥{{ formatMoney(deduct.amount) }}</text>
+                    <text class="detail-value">-¥{{ deduct.amountText }}</text>
                 </view>
                 <view class="detail-row" v-if="order && order.order_type === 7 && subscriptionOrderAmount > 0">
                     <text class="detail-label">卡包金额</text>
-                    <text class="detail-value">¥{{ formatMoney(subscriptionOrderAmount) }}</text>
+                    <text class="detail-value">¥{{ subscriptionOrderAmountText }}</text>
                 </view>
                 <view class="detail-row" v-if="order && order.order_type === 7 && subscriptionOrderLimitText">
                     <text class="detail-label">额度</text>
@@ -55,34 +55,42 @@
                     <text class="detail-label">适用</text>
                     <text class="detail-value">{{ subscriptionOrderUseTypeText }}</text>
                 </view>
-                <view class="detail-row" v-for="(a, index) in orderAddons" :key="index">
-                    <text class="detail-label">{{ formatAddonName(a.name) }}</text>
-                    <text class="detail-value plus">+¥{{ formatMoney(a.price) }}</text>
+                <view class="detail-row" v-for="(a, index) in decoratedOrderAddons" :key="index">
+                    <text class="detail-label">{{ a.displayName }}</text>
+                    <text class="detail-value plus">+¥{{ a.priceText }}</text>
                 </view>
                 <view class="detail-row discount" v-if="orderMemberDiscount > 0">
                     <text class="detail-label">会员折扣</text>
-                    <text class="detail-value">-¥{{ formatMoney(orderMemberDiscount) }}</text>
+                    <text class="detail-value">-¥{{ orderMemberDiscountText }}</text>
                 </view>
                 <view class="detail-row discount" v-if="orderManualDiscount > 0">
                     <text class="detail-label">店员减免</text>
-                    <text class="detail-value">-¥{{ formatMoney(orderManualDiscount) }}</text>
+                    <text class="detail-value">-¥{{ orderManualDiscountText }}</text>
                 </view>
                 <view class="detail-row discount" v-if="orderPointsDeducted > 0">
                     <text class="detail-label">积分抵扣</text>
-                    <text class="detail-value">-¥{{ formatMoney(orderPointsDeducted) }}</text>
+                    <text class="detail-value">-¥{{ orderPointsDeductedText }}</text>
                 </view>
                 <view class="detail-row discount" v-if="orderCouponDiscount > 0">
                     <text class="detail-label">优惠券</text>
-                    <text class="detail-value">-¥{{ formatMoney(orderCouponDiscount) }}</text>
+                    <text class="detail-value">-¥{{ orderCouponDiscountText }}</text>
                 </view>
                 <view class="detail-row discount" v-if="balanceDeductAmount > 0">
                     <text class="detail-label">余额抵扣</text>
-                    <text class="detail-value">-¥{{ formatMoney(balanceDeductAmount) }}</text>
+                    <text class="detail-value">-¥{{ balanceDeductAmountText }}</text>
                 </view>
             </view>
 
             <!-- 优惠券（仅线下待付款订单） -->
-            <view class="coupon-section" v-if="isOfflinePending && (availableCoupons.length > 0 || selectedCoupon)">
+            <view class="coupon-section" v-if="isOfflinePending && offlineBlocksCoupon">
+                <view class="section-title">使用优惠券</view>
+                <view class="coupon-empty">该优惠价订单不可叠加优惠券</view>
+            </view>
+            <view class="coupon-section" v-else-if="isOfflinePending && offlinePricingLocked">
+                <view class="section-title">使用优惠券</view>
+                <view class="coupon-empty">{{ selectedCoupon ? ('已锁定优惠券：' + selectedCoupon.name) : '支付已发起，如需调整优惠请先在订单页取消本单' }}</view>
+            </view>
+            <view class="coupon-section" v-else-if="canEditOfflineCoupon && (availableCoupons.length > 0 || selectedCoupon)">
                 <view class="section-title">使用优惠券</view>
                 <view class="coupon-list">
                     <view
@@ -111,7 +119,7 @@
                     已选：{{ selectedCoupon.name }}<text v-if="couponDiscountText">，优惠 {{ couponDiscountText }}</text>
                 </view>
             </view>
-            <view class="coupon-section" v-else-if="isOfflinePending">
+            <view class="coupon-section" v-else-if="canEditOfflineCoupon">
                 <view class="section-title">使用优惠券</view>
                 <view class="coupon-loading" v-if="!couponsLoaded">加载中...</view>
                 <view class="coupon-receive-link" v-else-if="showCouponReceiveLink" @click="goReceiveCoupons">
@@ -129,7 +137,10 @@
                     <text class="section-title">积分抵扣</text>
                     <text class="points-balance">本单可用 {{ orderAvailablePoints }} 积分</text>
                 </view>
-                <view v-if="canUseOfflinePoints">
+                <view class="points-tip disabled" v-if="offlinePricingLocked">
+                    {{ appliedPoints > 0 ? ('已抵扣 ' + appliedPoints + ' 积分（-¥' + orderPointsDeductedText + '），支付已发起暂不可修改') : '支付已发起，如需修改积分抵扣请先在订单页取消本单' }}
+                </view>
+                <view v-else-if="canUseOfflinePoints">
                     <view class="points-quick-use">
                         <view class="points-quick-copy">
                             <text class="points-quick-title">{{ pointsSummaryText }}</text>
@@ -149,10 +160,10 @@
                         <view class="points-clear" v-if="appliedPoints > 0" @click="clearPoints">不使用</view>
                     </view>
                 </view>
-                <view class="points-tip" v-if="canUseOfflinePoints">
-                    {{ pointsRuleText }}<text v-if="appliedPoints > 0">，本次已抵 ¥{{ formatMoney(orderPointsDeducted) }}</text>
+                <view class="points-tip" v-if="!offlinePricingLocked && canUseOfflinePoints">
+                    {{ pointsRuleText }}<text v-if="appliedPoints > 0">，本次已抵 ¥{{ orderPointsDeductedText }}</text>
                 </view>
-                <view class="points-tip disabled" v-else>{{ pointsUnavailableText }}</view>
+                <view class="points-tip disabled" v-else-if="!offlinePricingLocked">{{ pointsUnavailableText }}</view>
             </view>
 
             <!-- 余额抵扣 -->
@@ -187,7 +198,7 @@
                         </view>
                         <view class="method-info">
                             <view class="method-name">{{ platformPayName }}</view>
-                            <view class="method-desc">支付 ¥{{ formatMoney(channelPayAmount) }}</view>
+                            <view class="method-desc">支付 ¥{{ channelPayAmountText }}</view>
                         </view>
                     </view>
                     <view class="method-check">
@@ -211,9 +222,9 @@
                 <view class="bottom-info">
                     <view class="bottom-amount-line">
                         <text class="bottom-label">{{ bottomPaymentLabel }}</text>
-                        <text class="bottom-price">¥{{ formatMoney(bottomPayAmount) }}</text>
+                        <text class="bottom-price">¥{{ bottomPayAmountText }}</text>
                     </view>
-                    <text class="bottom-sub" v-if="balanceDeductAmount > 0 && channelPayAmount > 0">余额已抵 ¥{{ formatMoney(balanceDeductAmount) }}</text>
+                    <text class="bottom-sub" v-if="balanceDeductAmount > 0 && channelPayAmount > 0">余额已抵 ¥{{ balanceDeductAmountText }}</text>
                 </view>
                 <view class="pay-btn" :class="paying || overtime ? 'disabled' : ''" @click="doPay">
                     <text v-if="!paying">{{ payButtonText }}</text>
@@ -309,14 +320,24 @@ export default {
         orderTotalAmount() {
             if (!this.order) return 0;
             var pricing = this.orderPricingInfo;
-            var amount = Number(
-                this.order.order_total_amount
-                || pricing.original_final_amount
-                || pricing.final_amount
-                || this.order.pay_amount
-                || 0
-            );
-            return isFinite(amount) ? Math.max(0, amount) : 0;
+            var candidates = [
+                this.order.order_total_amount,
+                pricing.original_final_amount,
+                pricing.final_amount,
+                this.order.pay_amount,
+            ];
+            for (var i = 0; i < candidates.length; i++) {
+                var val = candidates[i];
+                if (val !== undefined && val !== null && val !== '') {
+                    var amount = Number(val);
+                    if (isFinite(amount)) return Math.max(0, amount);
+                }
+            }
+            return 0;
+        },
+
+        isZeroOrder() {
+            return !!this.order && this.orderTotalAmount === 0 && !this.isRechargeOrder;
         },
 
         balanceDeductAmount() {
@@ -330,12 +351,18 @@ export default {
             if (!this.order) return 0;
             if (!this.balanceEligible) return this.orderTotalAmount;
             if (this.storedBalanceAmount > 0) {
-                var storedChannel = Number(
-                    this.order.channel_pay_amount
-                    || this.orderPricingInfo.channel_pay_amount
-                    || 0
-                );
-                return isFinite(storedChannel) ? Math.max(0, storedChannel) : 0;
+                var storedCandidates = [
+                    this.order.channel_pay_amount,
+                    this.orderPricingInfo.channel_pay_amount,
+                ];
+                for (var i = 0; i < storedCandidates.length; i++) {
+                    var val = storedCandidates[i];
+                    if (val !== undefined && val !== null && val !== '') {
+                        var storedChannel = Number(val);
+                        if (isFinite(storedChannel)) return Math.max(0, storedChannel);
+                    }
+                }
+                return Math.max(0, this.orderTotalAmount - this.storedBalanceAmount);
             }
             return Math.max(0, this.orderTotalAmount - this.balanceDeductAmount);
         },
@@ -346,7 +373,7 @@ export default {
 
         balanceDeductText() {
             if (this.balanceLocked) {
-                return `已为本单锁定 ¥${this.formatMoney(this.storedBalanceAmount)}`;
+                return `已为本单锁定 ¥${this.formatMoney(this.storedBalanceAmount)}；如需释放请先在订单页取消本单`;
             }
             if (!this.canUseBalance) return '当前可用余额 ¥0.00';
             if (!this.useBalance) return `可用余额 ¥${this.formatMoney(this.availableBalance)}`;
@@ -358,18 +385,45 @@ export default {
         },
 
         bottomPaymentLabel() {
+            if (this.isZeroOrder) return '0元确认';
             return this.channelPayAmount > 0 ? this.platformPayName : '余额支付';
         },
 
         bottomPayAmount() {
+            if (this.isZeroOrder) return 0;
             return this.channelPayAmount > 0 ? this.channelPayAmount : this.balanceDeductAmount;
         },
 
         payButtonText() {
+            if (this.isZeroOrder) return '确认订单 ¥0.00';
             if (this.channelPayAmount > 0) {
                 return this.platformPayName + ' ¥' + this.formatMoney(this.channelPayAmount);
             }
             return '余额支付 ¥' + this.formatMoney(this.orderTotalAmount);
+        },
+
+        orderTotalAmountText() { return this.formatMoney(this.orderTotalAmount); },
+        orderBaseAmountText() { return this.formatMoney(this.orderBaseAmount); },
+        subscriptionOrderAmountText() { return this.formatMoney(this.subscriptionOrderAmount); },
+        orderMemberDiscountText() { return this.formatMoney(this.orderMemberDiscount); },
+        orderManualDiscountText() { return this.formatMoney(this.orderManualDiscount); },
+        orderPointsDeductedText() { return this.formatMoney(this.orderPointsDeducted); },
+        orderCouponDiscountText() { return this.formatMoney(this.orderCouponDiscount); },
+        balanceDeductAmountText() { return this.formatMoney(this.balanceDeductAmount); },
+        channelPayAmountText() { return this.formatMoney(this.channelPayAmount); },
+        bottomPayAmountText() { return this.formatMoney(this.bottomPayAmount); },
+
+        decoratedOrderAddons() {
+            return this.orderAddons.map(item => Object.assign({}, item, {
+                displayName: this.formatAddonName(item && item.name),
+                priceText: this.formatMoney(item && item.price),
+            }));
+        },
+
+        decoratedSubscriptionDeductions() {
+            return this.orderSubscriptionDeductions.map(item => Object.assign({}, item, {
+                amountText: this.formatMoney(item && item.amount),
+            }));
         },
 
         isRechargeOrder() {
@@ -381,6 +435,24 @@ export default {
         // 是否为线下待付款订单
         isOfflinePending() {
             return this.order && this.order.order_type === 4 && this.order.order_status === 0;
+        },
+
+        offlineBlocksCoupon() {
+            var goodsInfo = this.orderGoodsInfo || {};
+            var context = goodsInfo.context || goodsInfo;
+            return !!(context.room_offpeak_blocks_coupon || goodsInfo.room_offpeak_blocks_coupon);
+        },
+
+        offlinePricingLocked() {
+            return this.balanceLocked || !!(this.order && this.order.payment_started);
+        },
+
+        canEditOfflineCoupon() {
+            return this.isOfflinePending && !this.offlineBlocksCoupon && !this.offlinePricingLocked;
+        },
+
+        canEditOfflinePoints() {
+            return this.isOfflinePending && !this.offlinePricingLocked;
         },
 
         orderGoodsInfo() {
@@ -629,16 +701,19 @@ export default {
         this.mallReturnContext = this.parseMallReturnContext(options);
         this.subscriptionOrderConfirmed = false;
         if (options.data && options.data !== 'null') {
+            var parsedOrder = null;
             try {
-                this.order = JSON.parse(decodeURIComponent(options.data));
+                parsedOrder = JSON.parse(decodeURIComponent(options.data));
             } catch(e) {
-                this.order = null;
+                parsedOrder = null;
             }
-            if (!this.order || this.order.pay_amount === undefined || this.order.pay_amount === null) {
+            if (!parsedOrder || parsedOrder.pay_amount === undefined || parsedOrder.pay_amount === null) {
                 uni.showToast({ title: '订单创建失败', icon: 'none' });
                 uni.redirectTo({ url: '/pages/order/order' });
                 return;
             }
+            if (!this.checkOrderPayable(parsedOrder)) return;
+            this.order = parsedOrder;
             this.initPayment(options);
         } else if (options.parent_sn) {
             this.loadOrderByNumber(options.parent_sn);
@@ -653,7 +728,7 @@ export default {
     },
 
     onShow() {
-        if (this.isOfflinePending && this.token && this.couponsLoaded) {
+        if (this.canEditOfflineCoupon && this.token && this.couponsLoaded) {
             this.loadMyCoupons();
         }
     },
@@ -700,6 +775,32 @@ export default {
             }
         },
 
+        checkOrderPayable(order) {
+            if (!order) return false;
+            if (order.order_status !== undefined && order.order_status !== null && Number(order.order_status) !== 0) {
+                var status = Number(order.order_status);
+                if (status === 9) {
+                    this.normalizeOrderGoodsInfo(order);
+                    this.order = order;
+                    this.overtime = true;
+                    return false;
+                }
+                var statusMsgMap = {
+                    1: '该订单已完成支付',
+                    8: '该订单已取消',
+                    10: '该订单正在退款中',
+                    11: '该订单已退款',
+                };
+                uni.showToast({ title: statusMsgMap[status] || '订单状态已变更', icon: 'none' });
+                var targetUrl = status === 1 && order.order_number
+                    ? '/pages/order/order?order_number=' + encodeURIComponent(order.order_number)
+                    : '/pages/order/order';
+                uni.redirectTo({ url: targetUrl });
+                return false;
+            }
+            return true;
+        },
+
         initPayment(options) {
             this.normalizeOrderGoodsInfo(this.order);
             this.syncPointsInput();
@@ -720,19 +821,19 @@ export default {
                 }).catch(function() {});
             }
             this.startCountdown();
-            if (this.order && this.order.order_type === 4 && this.order.order_status === 0) {
+            if (this.canEditOfflineCoupon) {
                 this.loadMyCoupons();
             }
         },
 
-        loadOrderByNumber(orderNumber) {
+        loadOrderByNumber(orderNumber, retriedAuth) {
             var _this = this;
             var token = uni.getStorageSync('token');
             if (!token) {
                 uni.showLoading({ title: '登录中...' });
                 this.loginAndRegister().then(function() {
                     uni.hideLoading();
-                    _this.loadOrderByNumber(orderNumber);
+                    _this.loadOrderByNumber(orderNumber, true);
                 }).catch(function() {
                     uni.hideLoading();
                     uni.showToast({ title: '登录失败', icon: 'none' });
@@ -744,7 +845,7 @@ export default {
                 this.$store.commit('setToken', token);
             }
             uni.showLoading({ title: '加载中...' });
-            AUTH.getOrderList(-1, token).then(function(res) {
+            AUTH.getOrderList(-1, token, { order_number: orderNumber }).then(function(res) {
                 uni.hideLoading();
                 if (!res || !res.data) {
                     uni.showToast({ title: '订单加载失败', icon: 'none' });
@@ -758,12 +859,19 @@ export default {
                     uni.redirectTo({ url: '/pages/order/order' });
                     return;
                 }
+                if (!_this.checkOrderPayable(order)) return;
                 _this.normalizeOrderGoodsInfo(order);
                 _this.order = order;
                 _this.subscriptionOrderConfirmed = order.order_type === 7;
                 _this.initPayment({ entry: '3' });
             }).catch(function(err) {
                 uni.hideLoading();
+                if (!retriedAuth && err && err.statusCode === 401) {
+                    uni.removeStorageSync('token');
+                    _this.$store.commit('logout');
+                    _this.loadOrderByNumber(orderNumber, true);
+                    return;
+                }
                 uni.showToast({ title: '加载失败', icon: 'none' });
                 uni.redirectTo({ url: '/pages/order/order' });
             });
@@ -826,7 +934,7 @@ export default {
         },
 
         async selectCoupon(coupon) {
-            if (this.updatingCoupon) return;
+            if (!this.canEditOfflineCoupon || this.updatingCoupon) return;
             const requestedCouponId = coupon && coupon.object_id ? String(coupon.object_id) : null;
             if (coupon && !requestedCouponId) {
                 uni.showToast({ title: '优惠券信息异常，请重新领取', icon: 'none' });
@@ -860,7 +968,7 @@ export default {
         },
 
         async applyPoints(source) {
-            if (!this.isOfflinePending || this.updatingCoupon) return;
+            if (!this.canEditOfflinePoints || this.updatingCoupon) return;
             const trackingSource = typeof source === 'string' ? source : 'offline_payment_custom';
             const rawValue = String(this.pointsInput || '').trim();
             const requestedPoints = rawValue ? Number(rawValue) : 0;
@@ -1026,7 +1134,7 @@ export default {
         },
 
         onPointsInputBlur() {
-            if (!this.isOfflinePending || this.updatingCoupon) return;
+            if (!this.canEditOfflinePoints || this.updatingCoupon) return;
             const raw = String(this.pointsInput || '').trim();
             const entered = raw ? Number(raw) : 0;
             if (Number.isInteger(entered) && entered >= 0 && entered !== this.appliedPoints) {
@@ -1047,7 +1155,7 @@ export default {
             }
             const pendingPoints = String(this.pointsInput || '').trim();
             const enteredPoints = pendingPoints ? Number(pendingPoints) : 0;
-            if (this.isOfflinePending && enteredPoints !== this.appliedPoints) {
+            if (this.canEditOfflinePoints && enteredPoints !== this.appliedPoints) {
                 uni.showToast({ title: '请先应用积分抵扣', icon: 'none' });
                 return;
             }
@@ -1092,9 +1200,12 @@ export default {
             })
                 .then(res => {
                     uni.hideLoading();
-                    this.paying = false;
-                    if (!res) return;
+                    if (!res) {
+                        this.paying = false;
+                        return;
+                    }
                     if (res._status !== undefined && res._status !== 0) {
+                        this.paying = false;
                         uni.showToast({ title: this.extractErrorMessage(res, '支付参数获取失败'), icon: 'none' });
                         return;
                     }
@@ -1105,6 +1216,7 @@ export default {
                         this.useBalance = Number(payload.balance_used || 0) > 0;
                     }
                     if (payload.payment_completed) {
+                        this.paying = false;
                         uni.showToast({ title: '支付成功', icon: 'success' });
                         this.getUserInfo();
                         this.goSuccess();
@@ -1123,11 +1235,14 @@ export default {
             var _this = this;
             var paymentData = res.data && res.data.payment ? res.data.payment : res.data;
             PLATFORM.requestPayment(paymentData).then(function() {
+                _this.paying = false;
                 _this.goSuccess();
             }).catch(function(err) {
+                _this.paying = false;
                 if (err && err.errMsg && err.errMsg.indexOf('cancel') >= 0) return;
                 uni.showToast({ title: '支付失败', icon: 'none' });
             }).finally(function() {
+                _this.paying = false;
                 _this.getUserInfo();
             });
         },
@@ -1144,15 +1259,24 @@ export default {
             const id = (this.order && this.order.object_id) || '';
             const orderType = Number(this.order && this.order.order_type);
             let type = 'order';
-            if (orderType === 5) {
+            let extraQuery = '';
+            if (orderType === 2) {
+                type = 'recharge';
+                const present = Number(this.orderGoodsInfo.present_money || 0);
+                const bonus = Number(this.orderGoodsInfo.bonus_points || 0);
+                if (present > 0) extraQuery += '&present=' + present;
+                if (bonus > 0) extraQuery += '&bonus=' + bonus;
+            } else if (orderType === 3) {
+                type = 'voucher';
+            } else if (orderType === 5) {
                 type = 'exchange';
             } else if (orderType === 6) {
                 type = 'ticket';
-			} else if (orderType === 7) {
-				type = 'subscription';
+            } else if (orderType === 7) {
+                type = 'subscription';
             }
             uni.redirectTo({
-                url: '/pages/pay/success/success?amount=' + amount + '&id=' + encodeURIComponent(id) + '&type=' + type
+                url: '/pages/pay/success/success?amount=' + amount + '&id=' + encodeURIComponent(id) + '&type=' + type + extraQuery
             });
         },
 
@@ -1160,7 +1284,8 @@ export default {
 
         syncOrderStatus() {
             var _this = this;
-            AUTH.getOrderList(-1, this.token).then(function(res) {
+            var orderNumber = this.order && this.order.order_number;
+            AUTH.getOrderList(-1, this.token, orderNumber ? { order_number: orderNumber } : undefined).then(function(res) {
                 if (!res || !res.data) return;
                 var orders = res.data.orders || [];
                 var myOrder = orders.find(function(o) { return o.order_number === _this.order.order_number; });

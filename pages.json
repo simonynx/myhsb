@@ -152,14 +152,6 @@
 			}
 		},
 		{
-			"path": "platforms/app-plus/feedback/feedback",
-			"style": {
-				"navigationBarTitleText": "反馈",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
-			}
-		},
-		{
 			"path": "pages/error/404",
 			"style": {
 				"navigationBarTitleText": "",

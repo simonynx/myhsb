@@ -102,7 +102,7 @@
         "usingComponents" : true,
         "permission" : {
             "scope.userLocation" : {
-                "desc" : "演示定位能力"
+                "desc" : "用于查看门店位置与到店导航"
             }
         },
 		"lazyCodeLoading": "requiredComponents"
@@ -123,7 +123,7 @@
         "usingComponents" : true,
         "permission" : {
             "scope.userLocation" : {
-                "desc" : "演示定位能力"
+                "desc" : "用于查看门店位置与到店导航"
             }
         }
     },

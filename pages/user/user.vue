@@ -500,14 +500,11 @@
 				shareImagePath: '',
 			};
 		},
-		onShow() {
+			onShow() {
 			if (this.hasLogin) {
 				this.trackCheckInEntryView();
-				if (!this.userInfo) {
-					this.getUserInfo();
-				}
-				// 每次进来刷新用户信息
-				this.getUserInfo();
+				// 静默刷新用户信息（仅发一次请求，弱网不弹错误框）
+				this.getUserInfo(true).catch(function() {});
 				// 延迟生成专属邀请海报（等 userInfo 更新）
 				setTimeout(function() { this.generateInvitePoster(); }.bind(this), 500);
 				// 加载签到信息和邀请信息
@@ -640,9 +637,13 @@
 			},
 			async loadCheckInInfo() {
 				if (!this.hasLogin) return;
-				const res = await AUTH.checkInInfo(this.token);
-				if (res._status === 0 && res.data) {
-					this.checkInInfo = res.data;
+				try {
+					const res = await AUTH.checkInInfo(this.token);
+					if (res && res._status === 0 && res.data) {
+						this.checkInInfo = res.data;
+					}
+				} catch (e) {
+					console.log('loadCheckInInfo error:', e);
 				}
 			},
 			async doCheckIn() {
@@ -713,16 +714,24 @@
 
 			async loadInviteInfo() {
 				if (!this.hasLogin) return;
-				const res = await AUTH.inviteInfo(this.token);
-				if (res._status === 0 && res.data) {
-					this.inviteInfo = res.data;
+				try {
+					const res = await AUTH.inviteInfo(this.token);
+					if (res && res._status === 0 && res.data) {
+						this.inviteInfo = res.data;
+					}
+				} catch (e) {
+					console.log('loadInviteInfo error:', e);
 				}
 			},
 			async loadMemberConfig() {
 				if (!this.hasLogin) return;
-				const res = await AUTH.memberConfig(this.token);
-				if (res._status === 0 && res.data && res.data.levels) {
-					this.memberConfig = res.data.levels;
+				try {
+					const res = await AUTH.memberConfig(this.token);
+					if (res && res._status === 0 && res.data && res.data.levels) {
+						this.memberConfig = res.data.levels;
+					}
+				} catch (e) {
+					console.log('loadMemberConfig error:', e);
 				}
 			},
 			async loadOrderCounts() {
@@ -754,9 +763,20 @@
 				var timeList = goodsInfo.time_list || item.time_list || [];
 				if (!dateStr || !timeList.length) return true;
 				var lastSlot = timeList[timeList.length - 1];
-				if (!lastSlot || !lastSlot[1]) return true;
-				var apptEndStr = dateStr + ' ' + lastSlot[1] + ':00';
-				var apptEndTime = new Date(apptEndStr.replace(/-/g, '/'));
+				if (!lastSlot || lastSlot[1] === undefined || lastSlot[1] === null || lastSlot[1] === '') return true;
+				var dateParts = String(dateStr).split('-');
+				if (dateParts.length !== 3) return true;
+				var timeParts = String(lastSlot[1]).split(':');
+				var apptEndTime = new Date(
+					parseInt(dateParts[0], 10),
+					parseInt(dateParts[1], 10) - 1,
+					parseInt(dateParts[2], 10),
+					parseInt(timeParts[0], 10),
+					parseInt(timeParts[1] || '0', 10),
+					0,
+					0
+				);
+				if (isNaN(apptEndTime.getTime())) return true;
 				return apptEndTime.getTime() >= Date.now();
 			},
 			isPendingTicket(item) {

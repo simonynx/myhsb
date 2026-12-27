@@ -465,7 +465,7 @@ function selectionView(room, dateStr, selects) {
     let e = toInt(end[1]);
     const next = new Date(dateStr + 'T12:00:00');
     next.setDate(next.getDate() + 1);
-    if (end[0] === dateKey(next) && e === 0 && b > 0) e = 24;
+    if ((end[0] === dateKey(next) || end[0] === dateStr) && e === 0 && b > 0) e = 24;
     else if (end[0] !== dateStr) valid = false;
     if (begin[0] !== dateStr || b === null || e === null || e <= b || e > 24
         || (i > 0 && pairs[i - 1][1] !== pair[0])) valid = false;

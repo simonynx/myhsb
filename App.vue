@@ -69,6 +69,35 @@
 					console.log('处理门票转赠分享失败', e);
 				}
 				return false;
+			},
+			handleOrderQrLaunch(options) {
+				try {
+					var PLATFORM = require('./common/platform.js');
+					var launchQuery = PLATFORM.getLaunchQuery(options || {});
+					var orderSn = launchQuery.order_sn || '';
+					if (!orderSn) return false;
+					var path = (options && options.path) || '';
+					if (path.indexOf('pages/order/payment') >= 0) return true;
+					var now = Date.now();
+					if (this._lastOrderQrSn === orderSn && now - (this._lastOrderQrAt || 0) < 1500) {
+						return true;
+					}
+					this._lastOrderQrSn = orderSn;
+					this._lastOrderQrAt = now;
+					var url = '/pages/order/payment?parent_sn=' + encodeURIComponent(orderSn);
+					setTimeout(function() {
+						uni.navigateTo({
+							url: url,
+							fail: function() {
+								uni.redirectTo({ url: url });
+							}
+						});
+					}, 500);
+					return true;
+				} catch (e) {
+					console.log('解析扫码场景失败', e);
+				}
+				return false;
 			}
 		},
 		computed:{
@@ -78,6 +107,15 @@
 				// 微信审核要求：打开小程序不强制登录，让用户先浏览
 				// 配置是公开数据，先独立加载；登录态等 token 验证成功后再恢复
 				this._launchedAt = Date.now();
+				var self = this;
+				if (AUTH && typeof AUTH.setUnauthorizedHandler === 'function') {
+					AUTH.setUnauthorizedHandler(function(info) {
+						var currentToken = self.$store && self.$store.state && self.$store.state.token;
+						if (info && info.token && currentToken && info.token === currentToken) {
+							self.$store.commit('logout');
+						}
+					});
+				}
 				var platform = 'weixin';
 				// #ifdef MP-TOUTIAO
 				platform = 'toutiao';
@@ -98,23 +136,12 @@
 					console.log('恢复登录态失败', e);
 				}
 				this.handleSharedTicketLaunch(options);
-				// 解析扫码场景（兼容微信和抖音）
-				try {
-					var PLATFORM = require('./common/platform.js');
-					var launchQuery = PLATFORM.getLaunchQuery(options || {});
-					var orderSn = launchQuery.order_sn || '';
-					if (orderSn) {
-						setTimeout(function() {
-							uni.navigateTo({ url: '/pages/order/payment?parent_sn=' + encodeURIComponent(orderSn) });
-						}, 1000);
-					}
-				} catch (e) {
-					console.log('解析扫码场景失败', e);
-				}
+				this.handleOrderQrLaunch(options);
 				this.trackMarketingEvent('launch', options, { platform: platform, _delay_ms: 2000 });
 			},
 		onShow: function(options) {
 			this.handleSharedTicketLaunch(options);
+			this.handleOrderQrLaunch(options);
 			var now = Date.now();
 			if (now - (this._launchedAt || 0) > 3000 && now - (this._lastAppShowTrackAt || 0) > 30000) {
 				this._lastAppShowTrackAt = now;

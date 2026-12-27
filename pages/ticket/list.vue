@@ -23,7 +23,17 @@
     </view>
 
     <!-- 空状态 -->
-    <view class="empty-state" v-if="!loading && tickets.length === 0">
+    <view class="empty-state" v-if="!token">
+      <view class="empty-card">
+        <text class="empty-icon">🎫</text>
+        <text class="empty-text">登录后查看票包</text>
+        <text class="empty-sub">查看您的到店门票、核销码与转赠记录</text>
+        <view class="empty-btn" @click="loginAndLoad">
+          <text>立即登录</text>
+        </view>
+      </view>
+    </view>
+    <view class="empty-state" v-else-if="!loading && tickets.length === 0">
       <view class="empty-card">
         <text class="empty-icon">🎫</text>
         <text class="empty-text">暂无门票</text>
@@ -242,7 +252,7 @@
 <script>
 import AUTH from '../../utils/auth.js';
 import PLATFORM from '../../common/platform.js';
-import { mapState } from 'vuex';
+import { mapState, mapActions } from 'vuex';
 import { formatDate } from '../../common/util.js';
 
 export default {
@@ -267,6 +277,12 @@ export default {
     },
   },
 
+  watch: {
+    token(val) {
+      if (val && !this.loading) this.loadTickets();
+    },
+  },
+
   onShow() {
     this.statusBarHeight = PLATFORM.getStatusBarHeight();
     this.statusBarStyle = 'padding-top:' + this.statusBarHeight + 'px;';
@@ -274,6 +290,14 @@ export default {
   },
 
   methods: {
+    ...mapActions(['loginAndRegister', 'getUserInfo']),
+    loginAndLoad() {
+      this.loginAndRegister().then(() => {
+        this.loadTickets();
+      }).catch(() => {
+        uni.showToast({ title: '登录失败，请重试', icon: 'none' });
+      });
+    },
     async loadTickets() {
       if (!this.token) return;
       this.loading = true;
@@ -282,6 +306,13 @@ export default {
         if (res && res._status === 0) {
           const list = res.data || [];
           const now = Date.now() / 1000;
+          const usedUpgradeBySource = {};
+          list.forEach(item => {
+            if (!item || item.ticket_variant !== 'perler_upgrade') return;
+            const src = item.source_order_number || (item.goods_info && item.goods_info.source_order_number);
+            if (!src) return;
+            usedUpgradeBySource[src] = (usedUpgradeBySource[src] || 0) + Number(item.ticket_count || 1);
+          });
           this.tickets = list.map(item => {
             const expireAt = item.expire_at || 0;
             const verifiedAt = item.verified_at;
@@ -307,9 +338,12 @@ export default {
             if (ticketVariant === 'hall' && verifiedAt) {
               const verifiedDate = new Date((verifiedAt < 1e12 ? verifiedAt * 1000 : verifiedAt));
               const today = new Date();
-              canUpgrade = verifiedDate.getFullYear() === today.getFullYear()
+              const isToday = verifiedDate.getFullYear() === today.getFullYear()
                 && verifiedDate.getMonth() === today.getMonth()
                 && verifiedDate.getDate() === today.getDate();
+              const totalCount = Number(item.ticket_count || 1);
+              const usedCount = Number(usedUpgradeBySource[item.order_number] || 0);
+              canUpgrade = isToday && (totalCount - usedCount > 0);
             }
             let statusHint = '已过期，请重新购买';
             if (statusClass === 'used') {
@@ -413,13 +447,14 @@ export default {
             title: refundResult.message || '退款申请已提交',
             icon: 'none',
           });
+          this.getUserInfo(true).catch(() => {});
           this.loadTickets();
         } else {
-          uni.showToast({ title: (result && result._reason) || '退款失败', icon: 'none' });
+          uni.showToast({ title: AUTH.extractErrorMessage(result, '退款失败'), icon: 'none' });
         }
       } catch (e) {
         uni.hideLoading();
-        uni.showToast({ title: '退款失败', icon: 'none' });
+        uni.showToast({ title: AUTH.extractErrorMessage(e, '退款失败'), icon: 'none' });
       }
     },
 

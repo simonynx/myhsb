@@ -23,7 +23,7 @@
       <text class="card-title">收到一份好友赠礼</text>
       
       <view class="gift-detail" style="margin-bottom: 40rpx;" v-if="transferInfo && transferInfo.from_user_nickname">
-        <image class="sender-avatar" :src="parseAvatar(transferInfo.from_user_avatar) || '/static/tab-my-current.png'" mode="aspectFill"></image>
+        <image class="sender-avatar" :src="senderAvatarUrl" mode="aspectFill"></image>
         <text class="sender-name">{{ transferInfo.from_user_nickname }} 送了你一张</text>
         <text class="ticket-name">大厅入场券 ({{ transferInfo.ticket_count || 1 }}人)</text>
         <text class="gift-message" v-if="giftMessage">“{{ giftMessage }}”</text>
@@ -58,12 +58,12 @@
       <text class="card-title">领取成功！</text>
       
       <view class="gift-detail">
-        <image class="sender-avatar" :src="parseAvatar(transferInfo.from_user_avatar) || '/static/tab-my-current.png'" mode="aspectFill"></image>
+        <image class="sender-avatar" :src="senderAvatarUrl" mode="aspectFill"></image>
         <text class="sender-name">{{ transferInfo.from_user_nickname }} 送了你一张</text>
         <text class="ticket-name">大厅入场券 ({{ transferInfo.ticket_count || 1 }}人)</text>
         <text class="gift-message" v-if="giftMessage">“{{ giftMessage }}”</text>
         <view class="ticket-line"></view>
-        <text class="ticket-expire" v-if="transferInfo.expire_at">有效期至: {{ formatTime(transferInfo.expire_at) }}</text>
+        <text class="ticket-expire" v-if="formattedExpireAt">有效期至: {{ formattedExpireAt }}</text>
       </view>
 
       <button class="action-btn primary-btn" @click="goToMyTickets">放入票包，去查看</button>
@@ -91,6 +91,7 @@ export default {
     return {
       statusBarHeight: 0,
       transferToken: '',
+      claimedTransferToken: '',
       claimStatus: 'loading', // 'loading' | 'need_login' | 'success' | 'fail'
       errorMsg: '',
       transferInfo: {},
@@ -104,6 +105,12 @@ export default {
     customNavStyle() {
       return 'padding-top: ' + Number(this.statusBarHeight || 0) + 'px;';
     },
+    senderAvatarUrl() {
+      return this.parseAvatar(this.transferInfo && this.transferInfo.from_user_avatar) || '/static/tab-my-current.png';
+    },
+    formattedExpireAt() {
+      return this.formatTime(this.transferInfo && this.transferInfo.expire_at);
+    },
   },
 
   onLoad(options) {
@@ -114,6 +121,9 @@ export default {
 
   onShow() {
     this.statusBarHeight = PLATFORM.getStatusBarHeight();
+    if (this.claimStatus === 'success' && this.claimedTransferToken === this.transferToken) {
+      return;
+    }
     this.trackGiftEvent('page_view', {
       _dedupe_key: 'ticket_receive_page_view:' + (this.transferToken || 'unknown'),
       _dedupe_ttl_ms: 30 * 1000,
@@ -167,6 +177,7 @@ export default {
           const acceptRes = await AUTH.acceptTicketTransfer(this.token, { transfer_token: this.transferToken });
           if (acceptRes && acceptRes._status === 0) {
             this.claimStatus = 'success';
+            this.claimedTransferToken = this.transferToken;
             this.trackGiftEvent('ticket_gift_accept', {
               _dedupe_key: 'ticket_gift_accept:' + this.transferToken,
               _dedupe_ttl_ms: 24 * 60 * 60 * 1000,

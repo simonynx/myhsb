@@ -106,12 +106,16 @@ function calcCouponDiscount(coupon, baseAmountFen) {
   }
   if (coupon.coupon_type === 'discount') {
     var rate = normalizeDiscountRate(rules.discount_rate || coupon.discount_rate || 1);
+    var percent = Math.round(rate * 100);
+    if (percent <= 0 || percent >= 100) return 0;
     var maxDiscount = toFen(rules.max_discount);
-    var discount = Math.round(toFen(baseAmountFen) * (1 - rate));
+    var amountFen = toFen(baseAmountFen);
+    // 与后端 PricingEngine._calc_coupon_discount 一致：(amount * (100 - percent)) // 100
+    var discount = Math.floor((amountFen * (100 - percent)) / 100);
     if (maxDiscount > 0 && discount > maxDiscount) {
       discount = maxDiscount;
     }
-    return Math.max(0, discount);
+    return Math.max(0, Math.min(discount, amountFen));
   }
   return 0;
 }

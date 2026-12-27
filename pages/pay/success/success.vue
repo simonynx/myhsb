@@ -258,7 +258,8 @@ export default {
 			this.orderLoading = true;
 			this.orderError = '';
 			this.confirmedOrder = null;
-			return AUTH.getOrderList(-1, token).then(function(res) {
+			var orderParams = /^\d{10,}$/.test(String(this.orderId || '')) ? { order_number: this.orderId } : undefined;
+			return AUTH.getOrderList(-1, token, orderParams).then(function(res) {
 				if (request !== this._orderRequest) return;
 				if (!res || res._status !== 0 || !res.data || !Array.isArray(res.data.orders)) throw new Error('invalid order response');
 				var data = res.data;

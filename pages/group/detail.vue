@@ -256,7 +256,7 @@
             <!-- 状态信息 -->
             <view class="status-info" :class="groupStatusClass" v-if="group.status !== 'open'">
                 <text class="status-icon">{{ statusIcon }}</text>
-                <text class="status-text">{{ statusText(group.status) }}</text>
+                <text class="status-text">{{ groupStatusText }}</text>
                 <text class="status-sub" v-if="group.status === 'payment_pending'">已付 {{ group.paid_members || 0 }}/{{ group.current_members || 1 }} 人，剩余 {{ countdownText }}</text>
                 <text class="status-sub" v-if="group.status === 'success' && group.appointment">预约单号：{{ group.appointment.order_number }}</text>
             </view>
@@ -481,6 +481,9 @@ export default {
         },
         groupStatusClass() {
             return this.group.status || '';
+        },
+        groupStatusText() {
+            return this.statusText(this.group.status);
         },
         disabledActionText() {
             if (this.isCurrentMemberRefunding) return '退款中';
@@ -730,11 +733,12 @@ export default {
                                 this.trackGroupEvent('group_join_failed', { reason: msg });
                                 uni.showToast({ title: msg, icon: 'none' });
                             }
-                        }).catch(() => {
+                        }).catch(err => {
                             uni.hideLoading();
                             this.actionLoading = false;
-                            this.trackGroupEvent('group_join_failed', { reason: 'request_failed' });
-                            uni.showToast({ title: '加入失败', icon: 'none' });
+                            const msg = AUTH.extractErrorMessage(err, '加入失败');
+                            this.trackGroupEvent('group_join_failed', { reason: msg });
+                            uni.showToast({ title: msg, icon: 'none' });
                         });
                     }
                 }
@@ -770,6 +774,7 @@ export default {
                     } else {
                         this.actionLoading = false;
                         this.group = this.normalizeGroup(res.data);
+                        this.$store.dispatch('getUserInfo', true).catch(() => {});
                         this.trackGroupEvent('group_pay_success', {
                             status: this.group.status,
                             pay_type: 'balance',
@@ -782,11 +787,12 @@ export default {
                     this.trackGroupEvent('group_pay_failed', { reason: (res && res._reason) || 'pay_failed' });
                     uni.showToast({ title: (res && res._reason) || '付款失败', icon: 'none' });
                 }
-            }).catch(() => {
+            }).catch(err => {
                 uni.hideLoading();
                 this.actionLoading = false;
-                this.trackGroupEvent('group_pay_failed', { reason: 'request_failed' });
-                uni.showToast({ title: '付款失败', icon: 'none' });
+                const msg = AUTH.extractErrorMessage(err, '付款失败');
+                this.trackGroupEvent('group_pay_failed', { reason: msg });
+                uni.showToast({ title: msg, icon: 'none' });
             });
         },
 
@@ -796,17 +802,22 @@ export default {
                 order_number: payload.order_number,
                 use_balance: true,
             }).then(res => {
-                var responseData = res && res.data ? res.data : {};
+                if (!res || (res._status !== undefined && res._status !== 0)) {
+                    return Promise.reject(res || { _reason: '获取支付参数失败' });
+                }
+                var responseData = res.data || {};
                 if (responseData.payment_completed) return null;
-                var paymentData = responseData.payment || (res && res.data ? res.data : res);
+                var paymentData = responseData.payment || responseData;
                 return PLATFORM.requestPayment(paymentData);
             }).then(() => {
                 uni.hideLoading();
+                this.$store.dispatch('getUserInfo', true).catch(() => {});
                 this.waitPaymentApplied(0);
             }).catch((err) => {
                 uni.hideLoading();
                 this.actionLoading = false;
-                var msg = err && err.errMsg ? err.errMsg : '支付失败';
+                var rawErrMsg = (err && err.errMsg) || '';
+                var msg = rawErrMsg || AUTH.extractErrorMessage(err, '支付失败');
                 if (msg.indexOf('cancel') >= 0 || msg.indexOf('取消') >= 0) {
                     AUTH.cancelOrder(this.token, { order_number: payload.order_number }).catch(() => {});
                     this.trackGroupEvent('group_pay_failed', { reason: 'cancelled' });
@@ -878,10 +889,10 @@ export default {
                             } else {
                                 uni.showToast({ title: (res && res._reason) || '退出失败', icon: 'none' });
                             }
-                        }).catch(() => {
+                        }).catch(err => {
                             uni.hideLoading();
                             this.actionLoading = false;
-                            uni.showToast({ title: '退出失败', icon: 'none' });
+                            uni.showToast({ title: AUTH.extractErrorMessage(err, '退出失败'), icon: 'none' });
                         });
                     }
                 }
@@ -906,10 +917,10 @@ export default {
                             } else {
                                 uni.showToast({ title: (res && res._reason) || '取消失败', icon: 'none' });
                             }
-                        }).catch(() => {
+                        }).catch(err => {
                             uni.hideLoading();
                             this.actionLoading = false;
-                            uni.showToast({ title: '取消失败', icon: 'none' });
+                            uni.showToast({ title: AUTH.extractErrorMessage(err, '取消失败'), icon: 'none' });
                         });
                     }
                 }

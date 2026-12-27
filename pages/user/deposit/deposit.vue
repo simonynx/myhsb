@@ -79,7 +79,7 @@
 			<view class="pay-list">
 				<view class="pay-item" :class="paytype === 'wxpay' ? 'active' : ''" @tap="paytype = 'wxpay'">
 					<image class="pay-icon" src="/static/wxpay.png" mode="aspectFit"></image>
-					<text class="pay-name">微信支付</text>
+					<text class="pay-name">{{ platformPayName }}</text>
 					<view class="pay-check">
 						<text v-if="paytype === 'wxpay'" class="check-icon">✓</text>
 					</view>
@@ -141,6 +141,7 @@
 <script>
 	import { mapState, mapActions } from 'vuex';
 	import AUTH from '../../../utils/auth.js';
+	import PLATFORM from '../../../common/platform.js';
 
 	const TIER_ICONS = ['🎯', '🔥', '⭐', '💎', '👑'];
 	const TIER_REASON_MAP = {
@@ -217,6 +218,9 @@
 			submitBtnText() {
 				return this.depositing ? '支付中...' : '立即充值';
 			},
+			platformPayName() {
+				return PLATFORM.getPlatform() === 'toutiao' ? '抖音支付' : '微信支付';
+			},
 			dynamicAmountList() {
 				var source = [];
 				if (this.rechargeTiers && this.rechargeTiers.length > 0) {
@@ -278,7 +282,7 @@
 			if (amount > 0) this.preferredAmount = amount;
 		},
 		onShow() {
-			if (this.token && !this.userInfo) {
+			if (this.token) {
 				this.getUserInfo(true).catch(function() {});
 			}
 			this.loadRechargeTiers();
@@ -312,9 +316,13 @@
 			},
 			async loadMemberConfig() {
 				if (!this.hasLogin) return;
-				const res = await AUTH.memberConfig(this.token);
-				if (res._status === 0 && res.data && res.data.levels) {
-					this.memberConfig = res.data.levels;
+				try {
+					const res = await AUTH.memberConfig(this.token);
+					if (res && res._status === 0 && res.data && res.data.levels) {
+						this.memberConfig = res.data.levels;
+					}
+				} catch (e) {
+					console.log('loadMemberConfig error:', e);
 				}
 			},
 			selectAmount(item) {
@@ -390,7 +398,6 @@
 					var payment = wxpayData.payment || wxpayData.wxpay || wxpayData;
 					var rechargeOrderNumber = wxpayData.order_number || payment.order_number || payment.out_trade_no || '';
 					// 使用跨平台支付封装
-					var PLATFORM = require('../../../common/platform.js');
 					var platform = PLATFORM.getPlatform();
 					var missing = [];
 					if (platform === 'toutiao') {

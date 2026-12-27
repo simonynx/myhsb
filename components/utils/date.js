@@ -60,34 +60,44 @@ export function initData() {
 	return time
 }
 
+function parseClockMinutes(clockText) {
+	const parts = String(clockText || '00:00:00').split(':')
+	const hour = parseInt(parts[0], 10)
+	const minute = parseInt(parts[1] || '0', 10)
+	if (!Number.isFinite(hour) || !Number.isFinite(minute)) return NaN
+	return hour * 60 + minute
+}
+
+function formatClockMinutes(totalMinutes, isQuantum) {
+	const hour = Math.floor(totalMinutes / 60)
+	const minute = totalMinutes % 60
+	return strFormat(hour) + ':' + strFormat(minute) + (isQuantum ? '' : ':00')
+}
+
 //时间数组
 export function initTime(startTime = '10:00:00', endTime = '21:00:00', timeInterval = 1, isQuantum = false) {
 	const time = []
-	const date = timeStamp(Date.now()).allDate
-	const startDate = `${date} ${startTime}`
-	const endDate = `${date} ${endTime}`
-	const startTimeStamp = new Date(startDate).getTime()
-	const endTimeStamp = new Date(endDate).getTime()
-	const timeStr = 3600 * 1000 * timeInterval
-	const sum = (endTimeStamp - startTimeStamp) / timeStr
-	const count = !isQuantum? (sum % 2 == 0 ? sum : (sum - 1)):sum;
-	let num = 0
-	for (let i = startTimeStamp; i <= endTimeStamp; i = i + timeStr) {
-
-		if (isQuantum) {
-			num++
+	const startMinutes = parseClockMinutes(startTime)
+	const endMinutes = parseClockMinutes(endTime)
+	const stepMinutes = Math.round(Number(timeInterval || 1) * 60)
+	if (!Number.isFinite(startMinutes) || !Number.isFinite(endMinutes) || !Number.isFinite(stepMinutes) || stepMinutes <= 0 || endMinutes < startMinutes) {
+		return time
+	}
+	if (isQuantum) {
+		for (let m = startMinutes; m + stepMinutes <= endMinutes; m += stepMinutes) {
 			time.push({
-				begin: timeStamp(i, isQuantum).hour,
-				end: timeStamp(i + timeStr, isQuantum).hour,
-				disable: false
-			})
-		} else {
-			time.push({
-				time: timeStamp(i).hour,
+				begin: formatClockMinutes(m, true),
+				end: formatClockMinutes(m + stepMinutes, true),
 				disable: false
 			})
 		}
-		if (isQuantum && num >= count) return time
+		return time
+	}
+	for (let m = startMinutes; m <= endMinutes; m += stepMinutes) {
+		time.push({
+			time: formatClockMinutes(m, false),
+			disable: false
+		})
 	}
 	return time
 }

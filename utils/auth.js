@@ -2,6 +2,35 @@
 
 var PLATFORM = require('../common/platform.js');
 var API_BASE_URL = 'https://api.moyuhuashui.top/api/v1';
+var unauthorizedHandler = null;
+
+function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+}
+
+function extractErrorMessage(err, fallback) {
+  var defaultMsg = fallback || '操作失败，请重试';
+  if (!err) return defaultMsg;
+  if (typeof err === 'string') return err;
+  if (err._reason) return String(err._reason);
+  if (err.data) {
+    if (typeof err.data === 'string' && err.data.trim() && err.data.indexOf('<') !== 0) {
+      return err.data.trim();
+    }
+    if (typeof err.data === 'object') {
+      if (err.data._reason) return String(err.data._reason);
+      if (err.data.detail) return String(err.data.detail);
+      if (err.data.message) return String(err.data.message);
+    }
+  }
+  if (err.message) return String(err.message);
+  if (err.errMsg) {
+    if (err.errMsg.indexOf('timeout') >= 0) return '请求超时，请检查网络后重试';
+    if (err.errMsg.indexOf('request:fail') >= 0) return '网络异常，请稍后重试';
+    return String(err.errMsg);
+  }
+  return defaultMsg;
+}
 
 // ==================== HTTP 请求 ====================
 
@@ -32,6 +61,9 @@ function request(url, method, data, token) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(res.data);
         } else {
+          if (res.statusCode === 401 && token && unauthorizedHandler) {
+            try { unauthorizedHandler({ url: url, token: token, statusCode: 401 }); } catch (e) {}
+          }
           reject({ statusCode: res.statusCode, data: res.data });
         }
       },
@@ -61,7 +93,8 @@ function getPhoneNumber(e, token) {
     var data = { encryptedData: phoneEvent.encryptedData, iv: phoneEvent.iv };
     request('/auth/decrypt_phone/', 'POST', data, token).then(resolve).catch(function(err) {
       // 如果是 session_key 过期，先刷新再重试
-      if (err && err._reason && err._reason.indexOf('SESSION_KEY_EXPIRED') >= 0) {
+      var errReason = extractErrorMessage(err, '');
+      if (errReason.indexOf('SESSION_KEY_EXPIRED') >= 0) {
         PLATFORM.platformLogin().then(function(loginRes) {
           // 刷新 session_key（需携带 token 认证）
           request('/auth/refresh_session_key/', 'POST', { code: loginRes.code, platform: PLATFORM.getPlatform() }, token).then(function() {
@@ -192,10 +225,23 @@ function getPointRecords(token) {
   return request('/users/point_records/', 'GET', null, token);
 }
 
-function getOrderList(status, token) {
-  var data = status >= 0 ? { order_status: status } : null;
-  var url = '/users/orders/' + (data ? '?order_status=' + status : '');
-  return request(url, 'GET', data, token);
+function getOrderList(status, token, extraParams) {
+  var parts = [];
+  if (status >= 0) parts.push('order_status=' + encodeURIComponent(status));
+  if (extraParams && typeof extraParams === 'object') {
+    if (extraParams.order_number) parts.push('order_number=' + encodeURIComponent(extraParams.order_number));
+    if (extraParams.order_type !== undefined && extraParams.order_type !== null) {
+      parts.push('order_type=' + encodeURIComponent(extraParams.order_type));
+    }
+    if (extraParams.offset !== undefined && extraParams.offset !== null) {
+      parts.push('offset=' + encodeURIComponent(extraParams.offset));
+    }
+    if (extraParams.limit !== undefined && extraParams.limit !== null) {
+      parts.push('limit=' + encodeURIComponent(extraParams.limit));
+    }
+  }
+  var url = '/users/orders/' + (parts.length ? '?' + parts.join('&') : '');
+  return request(url, 'GET', null, token);
 }
 
 function getGoodsList(token, exchangeType) {
@@ -517,7 +563,7 @@ function getUserSubscriptions(token, status, targetType, roomId, usageSlot) {
 
 function uploadFile(token, filePath, fileName) {
   var _url = API_BASE_URL + '/upload/' + fileName;
-  var header = { 'content-type': 'multipart/form-data' };
+  var header = {};
   if (token !== undefined) {
     header['Authorization'] = 'Token ' + token;
   }
@@ -529,20 +575,28 @@ function uploadFile(token, filePath, fileName) {
       name: 'file',
       timeout: 10000,
       success: (res) => {
-        var resData = JSON.parse(res.data);
-        if (resData._status !== 0) {
-          var reason = resData._reason || '上传失败';
+        var resData = null;
+        try {
+          resData = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+        } catch (e) {
+          uni.showModal({ title: '上传失败', content: '服务器响应异常，请稍后重试', showCancel: false });
+          reject('服务器响应异常');
+          return;
+        }
+        if (!resData || resData._status !== 0) {
+          var reason = (resData && resData._reason) || '上传失败';
           if (reason.indexOf('违规信息') >= 0) reason = '你发布的内容含违规信息，请修改后再提交';
           uni.showModal({ title: '上传失败', content: reason, showCancel: false });
-          reject(resData._reason);
+          reject(reason);
           return;
         }
         var url = (resData.data && resData.data.url) ? resData.data.url : resData.data;
         resolve(url);
       },
       fail: (error) => {
-        uni.showModal({ title: '上传文件失败', content: error, showCancel: false });
-        reject(error);
+        var msg = extractErrorMessage(error, '上传文件失败');
+        uni.showModal({ title: '上传文件失败', content: msg, showCancel: false });
+        reject(msg);
       }
     });
   });
@@ -570,6 +624,8 @@ function parseAvatarUrl(avatar) {
 }
 
 var httpRequest = {
+  setUnauthorizedHandler: setUnauthorizedHandler,
+  extractErrorMessage: extractErrorMessage,
   weixinLogin: weixinLogin,
   platformLogin: platformLogin,
   univerifyLogin: univerifyLogin,

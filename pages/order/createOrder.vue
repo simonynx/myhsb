@@ -21,6 +21,11 @@
                 </view>
             </view>
 
+            <view class="offpeak-banner" v-if="!hasValidBooking" @click="goBackAppoint">
+                <text class="offpeak-banner-title">预约时段已失效</text>
+                <text class="offpeak-banner-note">请返回预约页重新选择包厢与时段 ›</text>
+            </view>
+
             <view class="people-modifier">
                 <view class="people-copy">
                     <text class="modifier-label">到店人数</text>
@@ -406,7 +411,8 @@ function getSelectsTotalHours(selects) {
     return selects.reduce((total, item) => {
         if (!Array.isArray(item) || item.length < 2) return total;
         const begin = getHourFromDateTime(item[0]);
-        const end = getHourFromDateTime(item[1]);
+        let end = getHourFromDateTime(item[1]);
+        if (begin !== null && end === 0 && begin > 0) end = 24;
         if (begin === null || end === null || end <= begin) return total;
         return total + (end - begin);
     }, 0);
@@ -474,6 +480,12 @@ export default {
             return begin + '-' + end + ' · ' + this.selectedRoomHours + '小时';
         },
 
+        hasValidBooking() {
+            const hasProduct = !!(this.currentProduct && this.currentProduct.object_id);
+            const hasSelects = this.selectTimes.length > 0 || (this.currentProduct && Array.isArray(this.currentProduct.selects) && this.currentProduct.selects.length > 0);
+            return hasProduct && hasSelects;
+        },
+
         capacityText() {
             const seats = this.currentProduct && Number(this.currentProduct.seats_count || 0);
             return seats > 0 ? '最多' + seats + '人' : '按实际到店人数计费';
@@ -492,7 +504,8 @@ export default {
                 const parts = String(item || '').split('~');
                 if (parts.length !== 2) return;
                 const begin = parseInt(String(parts[0]).split(':')[0], 10);
-                const end = parseInt(String(parts[1]).split(':')[0], 10);
+                let end = parseInt(String(parts[1]).split(':')[0], 10);
+                if (!isNaN(begin) && end === 0 && begin > 0) end = 24;
                 if (!isNaN(begin) && !isNaN(end) && end > begin) list.push([begin, end]);
             });
             return list;
@@ -1049,7 +1062,9 @@ export default {
             this.currentSelectDate = d.getFullYear() + '-' + (d.getMonth() + 1).toString().padStart(2, '0') + '-' + d.getDate().toString().padStart(2, '0');
         }
 
-        const selects = selectItem.selects || roomData.selects || [];
+        const selects = (selectItem.selects || roomData.selects || []).slice().sort((a, b) =>
+            String((a && a[0]) || '').localeCompare(String((b && b[0]) || ''))
+        );
 
         this.selectTimes = [];
         for (let i = 0; i < selects.length; i++) {
@@ -1062,7 +1077,8 @@ export default {
             const [end_date, next_time] = eParts;
             this.currentSelectDate = begin_date;
             const pre = pre_time.slice(0, -3);  // 去掉末尾 :00
-            const next = next_time.slice(0, -3);
+            let next = next_time.slice(0, -3);
+            if (next === '00:00' && pre !== '00:00') next = '24:00';
             this.selectTimes.push(`${pre}~${next}`);
         }
 
@@ -1080,6 +1096,18 @@ export default {
             // 从最新服务目录恢复选择，不能复用购卡前的服务价格。
             if (addonIds.length) this.selectedAddons = this.roomAddons.filter(addon => addonIds.indexOf(addon.object_id) >= 0);
         });
+    },
+
+    onShow() {
+        if (!this._hasShownOnce) {
+            this._hasShownOnce = true;
+            return;
+        }
+        if (this.token) {
+            this.getUserInfo(true).catch(() => {});
+            this.loadMyCoupons();
+            this.loadMySubscriptions();
+        }
     },
 
     onUnload() {
@@ -1326,11 +1354,20 @@ export default {
         async submitOrder() {
             if (!this.hasLogin) {
                 uni.showModal({ title: '提示', content: '请先登录再提交订单', success: (res) => {
-                    if (res.confirm) this.loginAndRegister();
+                    if (res.confirm) {
+                        this.loginAndRegister().then(() => {
+                            this.loadMyCoupons();
+                            this.loadMySubscriptions();
+                        }).catch(() => {});
+                    }
                 }});
                 return;
             }
             if (this.submitDisabled) return;
+            if (!this.hasValidBooking) {
+                uni.showToast({ title: '预约时段已失效，请返回重新选择', icon: 'none' });
+                return;
+            }
             this.syncPointUsage();
             if (!this.syncCouponSelection()) {
                 uni.showToast({ title: '已移除不可用优惠券，请确认金额', icon: 'none' });
@@ -1370,8 +1407,11 @@ export default {
                     const [, next_time] = item[1].split(' ');
                     const pre = pre_time.slice(0, -3);
                     const next = next_time.slice(0, -3);
-                    interval.push(parseInt(pre));
-                    interval.push(parseInt(next));
+                    const beginHour = parseInt(pre, 10);
+                    let endHour = parseInt(next, 10);
+                    if (endHour === 0 && beginHour > 0) endHour = 24;
+                    interval.push(beginHour);
+                    interval.push(endHour);
                     timeList.push(interval);
                 });
 
@@ -1438,6 +1478,10 @@ export default {
         goRecharge() {
             const amount = this.rechargeRecommendAmount || 300;
             uni.navigateTo({ url: '/pages/user/deposit/deposit?amount=' + amount });
+        },
+
+        goBackAppoint() {
+            uni.switchTab({ url: '/pages/tabBar/appoint/appoint' });
         },
 
         // 加载房间增值服务

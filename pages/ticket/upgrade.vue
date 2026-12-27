@@ -44,7 +44,7 @@
             <text class="entitlement-meta">{{ channelAuthorization.ticket_count }}人 · 每人1份标准材料</text>
           </view>
           <view class="entitlement-side">
-            <text class="price">¥{{ formatFen(channelAuthorization.unit_price) }}</text>
+            <text class="price">¥{{ channelAuthPriceText }}</text>
             <text class="price-unit">/人</text>
           </view>
           <view class="primary-btn" :class="claiming ? 'disabled' : ''" @click="claimChannelUpgrade">
@@ -59,11 +59,11 @@
             <text class="section-title">可用的小程序权益</text>
             <text class="section-sub">当天已付款订单专享</text>
           </view>
-          <text class="source-tag internal">¥{{ formatFen(internalUnitPrice) }}/人</text>
+          <text class="source-tag internal">¥{{ internalUnitPriceText }}/人</text>
         </view>
         <view
           class="entitlement-card"
-          v-for="item in internalOptions"
+          v-for="item in decoratedInternalOptions"
           :key="item.source_order_number"
         >
           <view class="entitlement-main">
@@ -72,7 +72,7 @@
             <text class="entitlement-meta">还可升级 {{ item.remaining_count }} 人</text>
           </view>
           <view class="entitlement-side">
-            <text class="price">¥{{ formatFen(item.unit_price) }}</text>
+            <text class="price">¥{{ item.unitPriceText }}</text>
             <text class="price-unit">/人</text>
           </view>
           <view class="primary-btn" @click="selectInternalOption(item)">选择此订单</view>
@@ -85,7 +85,7 @@
             <text class="section-title">美团 / 抖音等平台团单</text>
             <text class="section-sub">仅适用于未包含拼豆的入场或包厢团单</text>
           </view>
-          <text class="source-tag external">¥{{ formatFen(channelUnitPrice) }}/人</text>
+          <text class="source-tag external">¥{{ channelUnitPriceText }}/人</text>
         </view>
         <view class="external-flow">
           <view class="flow-item">
@@ -118,7 +118,7 @@
         <text class="day-ticket-desc">拼豆一日票含大厅入场和1份标准材料</text>
       </view>
       <view class="day-ticket-action" @click="goDayTicket">
-        <text class="day-ticket-price">¥{{ formatFen(dayTicketPrice) }}</text>
+        <text class="day-ticket-price">¥{{ dayTicketPriceText }}</text>
         <text class="day-ticket-link">直接购买 ›</text>
       </view>
     </view>
@@ -162,6 +162,29 @@ export default {
       if (order && order.order_status === 0) return '继续支付';
       if (order && order.order_status === 1) return '已完成升级';
       return '确认并去付款';
+    },
+    channelAuthPriceText() {
+      return this.formatFen(this.channelAuthorization && this.channelAuthorization.unit_price);
+    },
+    internalUnitPriceText() {
+      return this.formatFen(this.internalUnitPrice);
+    },
+    channelUnitPriceText() {
+      return this.formatFen(this.channelUnitPrice);
+    },
+    dayTicketPriceText() {
+      return this.formatFen(this.dayTicketPrice);
+    },
+    decoratedInternalOptions() {
+      return (this.internalOptions || []).map(item => Object.assign({}, item, {
+        unitPriceText: this.formatFen(item && item.unit_price),
+      }));
+    },
+  },
+
+  watch: {
+    hasLogin(val) {
+      if (val && !this.loaded && !this.loading) this.loadOptions();
     },
   },
 
@@ -216,10 +239,10 @@ export default {
           this.dayTicketPrice = Number(data.day_ticket_price || 6900);
           this.loaded = true;
         } else {
-          this.loadError = '请稍后重试，或让店员重新生成升级码';
+          this.loadError = AUTH.extractErrorMessage(res, '请稍后重试，或让店员重新生成升级码');
         }
       } catch (e) {
-        this.loadError = (e && e.message) || '升级码可能已过期，请让店员重新生成';
+        this.loadError = AUTH.extractErrorMessage(e, '升级码可能已过期，请让店员重新生成');
       } finally {
         this.loading = false;
       }
@@ -243,7 +266,10 @@ export default {
       this.claiming = true;
       try {
         const res = await AUTH.claimPerlerChannelUpgrade(this.token, this.channelToken);
-        if (!res || res._status !== 0 || !res.data) return;
+        if (!res || res._status !== 0 || !res.data) {
+          uni.showToast({ title: AUTH.extractErrorMessage(res, '升级订单创建失败'), icon: 'none' });
+          return;
+        }
         const order = res.data;
         if (order.order_status === 1) {
           uni.navigateTo({ url: '/pages/ticket/list' });
@@ -253,7 +279,7 @@ export default {
           url: '/pages/order/payment?data=' + encodeURIComponent(JSON.stringify(order)) + '&entry=perler_channel'
         });
       } catch (e) {
-        uni.showToast({ title: (e && e.message) || '升级订单创建失败', icon: 'none' });
+        uni.showToast({ title: AUTH.extractErrorMessage(e, '升级订单创建失败'), icon: 'none' });
       } finally {
         this.claiming = false;
       }

@@ -102,6 +102,42 @@ function formatDate(ts) {
 	return d.getFullYear() + '-' + _pad(d.getMonth() + 1) + '-' + _pad(d.getDate());
 }
 
+// 安全构建本地时段日期（支持 hour=24 -> 次日 00:00，避免 iOS JSC 解析 24:00 返回 Invalid Date）
+function parseLocalSlotTime(dateStr, hourOrTime) {
+	if (!dateStr) return null;
+	var dateMatch = String(dateStr).trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+	if (!dateMatch) return null;
+	var year = parseInt(dateMatch[1], 10);
+	var month = parseInt(dateMatch[2], 10);
+	var day = parseInt(dateMatch[3], 10);
+	var hour = 0;
+	var minute = 0;
+	if (typeof hourOrTime === 'number') {
+		hour = hourOrTime;
+	} else {
+		var parts = String(hourOrTime || '0').trim().split(':');
+		hour = parseInt(parts[0], 10);
+		minute = parseInt(parts[1] || '0', 10);
+	}
+	if (isNaN(hour) || isNaN(minute)) return null;
+	var d = new Date(year, month - 1, day, hour, minute, 0, 0);
+	return isNaN(d.getTime()) ? null : d;
+}
+
+// 安全解析有效期日期（纯日期按本地当日 00:00 或 23:59:59.999 解析，避免 UTC 时差和 iOS 空格格式问题）
+function parseBoundaryDate(value, endOfDay) {
+	if (!value) return null;
+	var text = String(value).trim();
+	var dateOnly = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+	if (dateOnly) {
+		var y = parseInt(dateOnly[1], 10);
+		var m = parseInt(dateOnly[2], 10) - 1;
+		var d = parseInt(dateOnly[3], 10);
+		return endOfDay ? new Date(y, m, d, 23, 59, 59, 999) : new Date(y, m, d, 0, 0, 0, 0);
+	}
+	return parseDateTime(text);
+}
+
 // 格式化后端时间戳（支持秒/毫秒）为 YYYY-MM-DD HH:MM
 function formatDateTime(ts) {
 	if (!ts) return '-';
@@ -116,6 +152,8 @@ export {
 	formatLocation,
 	dateUtils,
 	parseDateTime,
+	parseLocalSlotTime,
+	parseBoundaryDate,
 	toTimestamp,
 	formatDate,
 	formatDateTime

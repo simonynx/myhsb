@@ -186,7 +186,7 @@ function resumed(returnUrl) {
   await flush();
   generic();
 
-  for (const [type, successType] of [[1, 'order'], [2, 'order'], [3, 'order'], [4, 'order'], [5, 'exchange'], [6, 'ticket'], ['7', 'subscription']]) {
+  for (const [type, successType] of [[1, 'order'], [2, 'recharge'], [3, 'voucher'], [4, 'order'], [5, 'exchange'], [6, 'ticket'], ['7', 'subscription']]) {
     reset(fixture(type));
     vm = await load();
     payResult = { data: { payment_completed: true } };

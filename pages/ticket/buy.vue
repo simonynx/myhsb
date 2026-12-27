@@ -632,7 +632,8 @@ export default {
       const d = this.userDiscount;
       if (!d || d >= 100) return 0;
       const remainingBaseFen = Math.max(0, this.basePriceFen - this.subscriptionDiscountAmountFen);
-      return Math.floor(remainingBaseFen * (1 - d / 100));
+      // 与后端 PricingEngine 完全一致：折扣 = base - int(base * 折扣率 / 100)
+      return remainingBaseFen - Math.floor(remainingBaseFen * d / 100);
     },
 
     memberDiscountAmount() {
@@ -795,22 +796,22 @@ export default {
     // 只恢复购卡前的本地人数/模式；票价、券与卡包重新加载。
     this.restoreCheckoutDraft(MALL_NAV.takeCheckoutDraft('ticket_checkout', options && options.mall_return_id));
     this.loadTicketPrice();
-    if (!this.hasLogin) {
-      uni.showModal({
-        title: '提示',
-        content: '请先登录再购买门票',
-        showCancel: false,
-        success: () => {
-          this.loginAndRegister().then(() => {
-            if (this.supportsStandardBenefits) this.loadMyCoupons();
-            if (this.supportsSubscription) this.loadMySubscriptions();
-          });
-        }
-      });
+    if (this.hasLogin) {
+      if (this.supportsStandardBenefits) this.loadMyCoupons();
+      if (this.supportsSubscription) this.loadMySubscriptions();
+    }
+  },
+
+  onShow() {
+    if (!this._hasShownOnce) {
+      this._hasShownOnce = true;
       return;
     }
-    if (this.supportsStandardBenefits) this.loadMyCoupons();
-    if (this.supportsSubscription) this.loadMySubscriptions();
+    if (this.token) {
+      this.getUserInfo(true).catch(() => {});
+      if (this.supportsStandardBenefits) this.loadMyCoupons();
+      if (this.supportsSubscription) this.loadMySubscriptions();
+    }
   },
 
   onUnload() {
@@ -834,6 +835,7 @@ export default {
       if (mode === 'perler_day' && !this.perlerEnabled) return;
       this.ticketMode = mode;
       this.selectedCoupon = null;
+      this.couponManuallySelected = false;
       this.selectedSubscription = null;
       this.usePoints = false;
       this.pointsToUse = 0;
@@ -1037,7 +1039,12 @@ export default {
     async submitOrder() {
       if (!this.hasLogin) {
         uni.showModal({ title: '提示', content: '请先登录再提交订单', success: (res) => {
-          if (res.confirm) this.loginAndRegister();
+          if (res.confirm) {
+            this.loginAndRegister().then(() => {
+              if (this.supportsStandardBenefits) this.loadMyCoupons();
+              if (this.supportsSubscription) this.loadMySubscriptions();
+            }).catch(() => {});
+          }
         }});
         return;
       }
@@ -1077,22 +1084,26 @@ export default {
           return;
         }
 
+        const orderNumber = res.data.order_number;
+        const paymentUrl = `/pages/order/payment?parent_sn=${orderNumber}&entry=1&data=${encodeURIComponent(JSON.stringify(res.data))}`;
+
         if (res.data && res.data._amount_mismatch) {
           console.warn('金额不一致:', '前端预估=', res.data._expected_amount, '后端实际=', res.data._actual_amount);
+          const actualFen = res.data._actual_amount !== undefined ? res.data._actual_amount : res.data.pay_amount;
+          const actualYuan = (Number(actualFen || 0) / 100).toFixed(2);
           uni.showModal({
-            title: '金额已更新',
-            content: '门票金额发生变化，请重新确认后再提交订单',
-            showCancel: false
+            title: '金额已按最新规则核定',
+            content: '本单实际应付金额为 ¥' + actualYuan + '，请在支付页核对后完成支付。',
+            showCancel: false,
+            confirmText: '去支付',
+            success: () => {
+              uni.redirectTo({ url: paymentUrl });
+            },
           });
-          this.loadTicketPrice();
           return;
         }
 
-        const orderNumber = res.data.order_number;
-
-        uni.redirectTo({
-          url: `/pages/order/payment?parent_sn=${orderNumber}&entry=1&data=${encodeURIComponent(JSON.stringify(res.data))}`
-        });
+        uni.redirectTo({ url: paymentUrl });
       } catch (e) {
         console.error('submit order error:', e);
         const msg = (e && (e._reason || (e.data && (e.data._reason || e.data.detail)) || e.message)) || '创建订单失败';

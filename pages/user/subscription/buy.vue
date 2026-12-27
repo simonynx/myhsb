@@ -81,7 +81,7 @@
 				<view class="pay-item active">
 					<image class="pay-icon" src="/static/wxpay.png" mode="aspectFit"></image>
 					<view class="pay-name-wrap">
-						<text class="pay-name">微信支付</text>
+						<text class="pay-name">{{ platformPayName }}</text>
 						<text class="pay-desc">购卡不支持余额、优惠券及积分抵扣</text>
 					</view>
 					<view class="pay-check">
@@ -158,6 +158,15 @@ export default {
 			return this.buying || this.loading || !!this.loadError || !this.selectedCard
 				|| !this.preferredCardId || this.selectedCardId !== this.preferredCardId
 				|| !this.cards.some(card => card.object_id === this.selectedCardId && this.getCardCanPurchase(card));
+		},
+		platformPayName() {
+			try {
+				var PLATFORM = require('../../../common/platform.js');
+				if (PLATFORM && typeof PLATFORM.getPlatform === 'function' && PLATFORM.getPlatform() === 'toutiao') {
+					return '抖音支付';
+				}
+			} catch (e) {}
+			return '微信支付';
 		},
 	},
 	onLoad(options) {
@@ -419,7 +428,8 @@ export default {
 				uni.hideLoading();
 				this.buying = false;
 				this.trackSubscriptionEvent('subscription_checkout_fail', { card_id: this.selectedCardId });
-				uni.showToast({ title: '下单失败，请重试', icon: 'none' });
+				var msg = (err && (err._reason || (err.data && (err.data._reason || err.data.detail)) || err.message)) || '下单失败，请重试';
+				uni.showToast({ title: msg, icon: 'none' });
 			});
 		},
 		paymentContinuationUrl(orderNumber) {
@@ -442,9 +452,12 @@ export default {
 				use_balance: false,
 			}).then(res => {
 				uni.hideLoading();
-				this.buying = false;
-				if (!res) return;
+				if (!res) {
+					this.buying = false;
+					return;
+				}
 				if (res._status !== undefined && Number(res._status) !== 0) {
+					this.buying = false;
 					this.trackSubscriptionEvent('subscription_payment_fail', {
 						card_id: this.selectedCardId,
 						order_number: orderNumber,
@@ -466,6 +479,7 @@ export default {
 
 				var payload = res.data || res;
 				if (payload.payment_completed) {
+					this.buying = false;
 					uni.showToast({ title: '购买成功', icon: 'success' });
 					this.getUserInfo(true).catch(function() {});
 					setTimeout(() => this.finishPurchaseNavigation(orderNumber), 1200);
@@ -475,6 +489,7 @@ export default {
 				var PLATFORM = require('../../../common/platform.js');
 
 				PLATFORM.requestPayment(payment).then(() => {
+					this.buying = false;
 					uni.showToast({ title: '购买成功', icon: 'success' });
 					this.trackSubscriptionEvent('subscription_payment_success', {
 						card_id: this.selectedCardId,
@@ -520,9 +535,10 @@ export default {
 					order_number: orderNumber,
 					payment_method: 'wxpay'
 				});
+				var errMsg = (err && (err._reason || (err.data && (err.data._reason || err.data.detail)) || err.message)) || '订单已保留，可稍后继续支付';
 				uni.showModal({
 					title: '获取支付参数失败',
-					content: (err && err._reason) || '订单已保留，可稍后继续支付',
+					content: errMsg,
 					confirmText: '查看订单',
 					cancelText: '稍后',
 					success: (res) => {

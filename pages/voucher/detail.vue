@@ -358,8 +358,33 @@ export default {
 		},
 
 		goEarnPoints() {
-			uni.setStorageSync('voucherInitialTab', 'points');
 			uni.switchTab({ url: '/pages/user/user' });
+		},
+
+		extractErrorMessage(err, fallback) {
+			if (!err) return fallback;
+			if (typeof err === 'string') return err;
+			if (err._reason) return err._reason;
+			if (err.data && (err.data._reason || err.data.detail)) return err.data._reason || err.data.detail;
+			if (err.message) return err.message;
+			return fallback;
+		},
+
+		parseValidityDate(value, endOfDay) {
+			if (!value) return null;
+			var str = String(value).trim();
+			var dateOnly = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+			if (dateOnly) {
+				var y = parseInt(dateOnly[1], 10);
+				var m = parseInt(dateOnly[2], 10) - 1;
+				var d = parseInt(dateOnly[3], 10);
+				return endOfDay
+					? new Date(y, m, d, 23, 59, 59, 999)
+					: new Date(y, m, d, 0, 0, 0, 0);
+			}
+			var normalized = str.indexOf('T') >= 0 ? str : str.replace(/-/g, '/');
+			var parsed = new Date(normalized);
+			return isNaN(parsed.getTime()) ? null : parsed;
 		},
 
 		toggleBalance() {
@@ -418,15 +443,15 @@ export default {
 				uni.showToast({ title: '会员等级不足', icon: 'none' });
 				return;
 			}
-			if (goods.validity_period_start && goods.validity_period_end) {
-				var startDate = new Date(goods.validity_period_start);
-				var endDate = new Date(goods.validity_period_end);
+			if (goods.validity_period_start || goods.validity_period_end) {
+				var startDate = this.parseValidityDate(goods.validity_period_start, false);
+				var endDate = this.parseValidityDate(goods.validity_period_end, true);
 				var today = new Date();
-				if (today.getTime() < startDate.getTime()) {
+				if (startDate && today.getTime() < startDate.getTime()) {
 					uni.showToast({ title: '该商品还未到有效期间', duration: 2000, icon: 'none' });
 					return;
 				}
-				if (today.getTime() > endDate.getTime()) {
+				if (endDate && today.getTime() > endDate.getTime()) {
 					uni.showToast({ title: '该商品已经过了有效期间', duration: 2000, icon: 'none' });
 					return;
 				}
@@ -467,9 +492,9 @@ export default {
 							});
 						},
 					});
-				}).catch(() => {
+				}).catch(err => {
 					uni.hideLoading();
-					uni.showToast({ title: '兑换失败', icon: 'none' });
+					uni.showToast({ title: this.extractErrorMessage(err, '兑换失败'), icon: 'none' });
 				}).finally(() => { this.submitting = false; });
 				return;
 			}
@@ -488,8 +513,13 @@ export default {
 			AUTH.checkout(this.token, param).then(res => {
 				uni.hideLoading();
 				if (!res) return;
+				if (res._status !== undefined && res._status !== 0) {
+					uni.showToast({ title: this.extractErrorMessage(res, '创建订单失败'), icon: 'none' });
+					return;
+				}
 				// 余额全额支付直接返回成功
 				if (res._status === 0 && res.data && res.data.order_status === 1) {
+					var paidAmount = res.data.pay_amount !== undefined && res.data.pay_amount !== null ? res.data.pay_amount : (goods.price || 0);
 					uni.showModal({
 						title: '✨ 支付成功',
 						content: `已成功购买「${goods.name}」，可在订单列表查看`,
@@ -497,10 +527,14 @@ export default {
 						success: () => {
 							this.getUserInfo();
 							uni.redirectTo({
-								url: '/pages/pay/success/success?amount=' + (goods.price || 0) + '&id=' + encodeURIComponent(res.data.object_id || '') + '&type=voucher'
+								url: '/pages/pay/success/success?amount=' + paidAmount + '&id=' + encodeURIComponent(res.data.object_id || '') + '&type=voucher'
 							});
 						},
 					});
+					return;
+				}
+				if (!res.data || !res.data.order_number) {
+					uni.showToast({ title: '创建订单失败，请重试', icon: 'none' });
 					return;
 				}
 				// 需要微信支付
@@ -508,7 +542,7 @@ export default {
 				uni.redirectTo({ url: url });
 			}).catch(err => {
 				uni.hideLoading();
-				uni.showToast({ title: err || '创建订单失败', icon: 'none' });
+				uni.showToast({ title: this.extractErrorMessage(err, '创建订单失败'), icon: 'none' });
 			}).finally(() => { this.submitting = false; });
 		},
 	},

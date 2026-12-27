@@ -35,7 +35,7 @@
 							<text class="record-reason" v-if="record.displayReason">{{ record.displayReason }}</text>
 						</view>
 						<view class="record-bottom">
-							<text class="record-time">{{ formatTime(record.created_at) }}</text>
+							<text class="record-time">{{ record.formattedTime }}</text>
 							<text class="balance-after">余额 ¥{{ (record.balance_after / 100).toFixed(2) }}</text>
 						</view>
 					</view>
@@ -80,10 +80,8 @@
 			return {
 				records: [],
 				errorMsg: '',
+				loadingRecords: false,
 			};
-		},
-		onLoad() {
-			this.loadRecords();
 		},
 		onShow() {
 			this.loadRecords();
@@ -101,10 +99,12 @@
 						typeIconStyleText: 'background: ' + type.bg + ';',
 						typeTagStyleText: 'color: ' + type.color + ';',
 						displayReason: this._beautifyReason(record.reason),
+						formattedTime: this.formatTime(record.created_at),
 					});
 				}.bind(this));
 			},
 			async loadRecords() {
+				if (this.loadingRecords) return;
 				this.errorMsg = '';
 				if (!this.hasLogin) {
 					this.errorMsg = '未登录';
@@ -114,6 +114,7 @@
 					this.errorMsg = 'token 为空';
 					return;
 				}
+				this.loadingRecords = true;
 				try {
 					var res = await this.getBalanceRecords();
 					console.log('余额接口返回:', JSON.stringify(res).substring(0, 300));
@@ -149,6 +150,8 @@
 					console.error('加载余额记录失败:', e);
 					this.errorMsg = typeof e === 'string' ? e : (e && e.message) || '网络请求失败(status=' + (e && e.statusCode) + ')';
 					this.records = [];
+				} finally {
+					this.loadingRecords = false;
 				}
 			},
 			formatTime(ts) {

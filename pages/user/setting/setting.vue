@@ -105,7 +105,7 @@
 					</view>
 				</view>
 
-				<view class="form-item" v-if="!form.invite_code" @click="showInviteCode">
+				<view class="form-item" v-if="!inviteCodeBound" @click="showInviteCode">
 					<view class="item-left">
 						<text class="item-mark orange">礼</text>
 						<view class="item-info">
@@ -211,6 +211,7 @@
 					phone: '',
 					invite_code: '',
 				},
+				inviteCodeBound: false,
 				saving: false,
 				tagList: ['桌游', '拼豆', 'PS5', 'Switch', '漫画', '小说', '剧本杀', '亲子阅读'],
 				selectedTags: [],
@@ -242,6 +243,12 @@
 				this.form.birthday = val.birthday || '';
 				this.form.phone = val.phone || '';
 				this.form.invite_code = val.invite_code || '';
+				try {
+					var boundKey = val.object_id ? 'invite_code_bound_' + val.object_id : '';
+					this.inviteCodeBound = !!(val.has_used_invite_code || (boundKey && uni.getStorageSync(boundKey)));
+				} catch (e) {
+					this.inviteCodeBound = !!val.has_used_invite_code;
+				}
 				if (val.tags) {
 					this.selectedTags = val.tags.split(',').map(t => t.trim()).filter(Boolean);
 				} else {
@@ -254,31 +261,17 @@
 			},
 
 			chooseAvatarEvent(e) {
-				var avatarUrl = e.detail.avatarUrl;
+				var avatarUrl = e && e.detail && e.detail.avatarUrl;
+				if (!avatarUrl) return;
 				uni.showLoading({ title: '上传中...' });
-				uni.uploadFile({
-					url: 'https://api.moyuhuashui.top/api/v1/upload/avatar',
-					filePath: avatarUrl,
-					name: 'file',
-					header: { 'Authorization': 'Token ' + this.token },
-					success: (res) => {
-						uni.hideLoading();
-						var data = JSON.parse(res.data);
-						if (data._status === 0) {
-							var url = (data.data && data.data.url) ? data.data.url : data.data;
-							this.form.avatar = url;
-							this.updateUserInfo({ avatar: url });
-							this.saveProfile();
-						} else {
-							var reason = data._reason || '上传失败';
-							if (reason.indexOf('违规信息') >= 0) reason = '你发布的内容含违规信息，请修改后再提交';
-							uni.showToast({ title: reason, icon: 'none' });
-						}
-					},
-					fail: () => {
-						uni.hideLoading();
-						uni.showToast({ title: '上传失败', icon: 'none' });
-					},
+				AUTH.uploadFile(this.token, avatarUrl, 'avatar').then((url) => {
+					uni.hideLoading();
+					if (!url) return;
+					this.form.avatar = url;
+					this.updateUserInfo({ avatar: url });
+					this.saveProfile();
+				}).catch(() => {
+					uni.hideLoading();
 				});
 			},
 
@@ -350,15 +343,30 @@
 				AUTH.applyInviteCode(this.token, code).then((res) => {
 					uni.hideLoading();
 					const data = res && res.data || {};
-					if (res._status === 0 && data._status !== 1) {
+					const errMsg = data.message || (res && res._reason) || '';
+					if (res && res._status === 0 && data._status !== 1) {
+						this.inviteCodeBound = true;
+						try {
+							if (this.userInfo && this.userInfo.object_id) {
+								uni.setStorageSync('invite_code_bound_' + this.userInfo.object_id, 1);
+							}
+						} catch (e) {}
 						uni.showToast({ title: '绑定成功，双方各获得积分', icon: 'success' });
-						this.getUserInfo();
+						this.getUserInfo(true).catch(() => {});
 					} else {
-						uni.showToast({ title: data.message || res._reason || '邀请码无效', icon: 'none' });
+						if (errMsg.indexOf('已经使用过') >= 0) {
+							this.inviteCodeBound = true;
+							try {
+								if (this.userInfo && this.userInfo.object_id) {
+									uni.setStorageSync('invite_code_bound_' + this.userInfo.object_id, 1);
+								}
+							} catch (e) {}
+						}
+						uni.showToast({ title: errMsg || '邀请码无效', icon: 'none' });
 					}
-				}).catch(() => {
+				}).catch((err) => {
 					uni.hideLoading();
-					uni.showToast({ title: '邀请码无效', icon: 'none' });
+					uni.showToast({ title: AUTH.extractErrorMessage(err, '邀请码无效'), icon: 'none' });
 				});
 			},
 
@@ -414,6 +422,7 @@
 					content: '确定要退出登录吗？',
 					success: (res) => {
 						if (res.confirm) {
+							this.$store.commit('logout');
 							uni.clearStorageSync();
 							uni.reLaunch({ url: '/pages/index/index' });
 						}
