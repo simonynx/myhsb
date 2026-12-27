@@ -1,5 +1,23 @@
 <template>
     <view class="page">
+        <!-- 下单进度条 -->
+        <view class="step-strip">
+            <view class="step-node done">
+                <text class="step-badge">✓</text>
+                <text class="step-label">选时段</text>
+            </view>
+            <view class="step-line done"></view>
+            <view class="step-node active">
+                <text class="step-badge">2</text>
+                <text class="step-label">确认账单</text>
+            </view>
+            <view class="step-line"></view>
+            <view class="step-node">
+                <text class="step-badge">3</text>
+                <text class="step-label">完成支付</text>
+            </view>
+        </view>
+
         <!-- 预约摘要 -->
         <view class="room-card">
             <view class="room-top">
@@ -18,6 +36,7 @@
                 <view class="meta-row">
                     <text class="meta-label">时段</text>
                     <text class="meta-value accent">{{ selectedTimeSummary }}</text>
+                    <text class="meta-edit" @click="changeTimeSlots">改时段 ›</text>
                 </view>
             </view>
 
@@ -32,9 +51,9 @@
                     <text class="modifier-hint">{{ capacityText }}</text>
                 </view>
                 <view class="stepper">
-                    <view class="stepper-btn" @click="decPeople">-</view>
+                    <view :class="decPeopleBtnClass" @click="decPeople">-</view>
                     <text class="stepper-num">{{ numOfPeople }}</text>
-                    <view class="stepper-btn" @click="incPeople">+</view>
+                    <view :class="incPeopleBtnClass" @click="incPeople">+</view>
                 </view>
             </view>
 
@@ -489,6 +508,15 @@ export default {
         capacityText() {
             const seats = this.currentProduct && Number(this.currentProduct.seats_count || 0);
             return seats > 0 ? '最多' + seats + '人' : '按实际到店人数计费';
+        },
+
+        decPeopleBtnClass() {
+            return this.numOfPeople <= 1 ? 'stepper-btn disabled' : 'stepper-btn';
+        },
+
+        incPeopleBtnClass() {
+            const max = (this.currentProduct && this.currentProduct.seats_count) || 10;
+            return this.numOfPeople >= max ? 'stepper-btn disabled' : 'stepper-btn';
         },
 
         selectedRoomHours() {
@@ -1484,6 +1512,14 @@ export default {
             uni.switchTab({ url: '/pages/tabBar/appoint/appoint' });
         },
 
+        changeTimeSlots() {
+            uni.navigateBack({
+                fail: () => {
+                    this.goBackAppoint();
+                }
+            });
+        },
+
         // 加载房间增值服务
         async loadRoomAddons() {
             if (!this.currentProduct || !this.currentProduct.object_id) return;
@@ -1563,13 +1599,13 @@ export default {
 </script>
 
 <style lang="scss">
-$page-color: #F7F6F2;
-$primary: #D96337;
+$page-color: #F7F5F1;
+$primary: #C96B3F;
 $gold: #D99028;
-$green: #4F7652;
-$dark: #302E2B;
-$gray: #817B73;
-$light-gray: #ECE9E4;
+$green: #4E7754;
+$dark: #332D28;
+$gray: #8B8178;
+$light-gray: #EAE3DA;
 
 page {
     background: $page-color;
@@ -1580,12 +1616,62 @@ page {
 .page {
     min-height: 100vh;
     background: $page-color;
+    padding-top: 4rpx;
+}
+
+.step-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20rpx 36rpx 8rpx;
+}
+
+.step-node {
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+    .step-badge {
+        width: 34rpx;
+        height: 34rpx;
+        border-radius: 50%;
+        background: #E5DED5;
+        color: #8B8178;
+        font-size: 20rpx;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .step-label {
+        font-size: 22rpx;
+        color: #8B8178;
+        font-weight: 500;
+    }
+    &.done {
+        .step-badge { background: $green; color: #FFF; }
+        .step-label { color: $green; font-weight: 600; }
+    }
+    &.active {
+        .step-badge { background: $primary; color: #FFF; }
+        .step-label { color: $dark; font-weight: 700; }
+    }
+}
+
+.step-line {
+    width: 48rpx;
+    height: 2rpx;
+    margin: 0 14rpx;
+    background: #DDD5CB;
+    &.done { background: $green; }
 }
 
 // 预约摘要
 .room-card {
-    margin: 0 0 16rpx;
+    margin: 14rpx 22rpx 0;
     padding: 28rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid $light-gray;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     background: #fff;
 
     .room-top {
@@ -1650,14 +1736,25 @@ page {
         font-size: 27rpx;
         font-weight: 600;
         color: $dark;
-        &.accent { color: #A64F2F; }
+        &.accent { color: #B95730; }
+    }
+
+    .meta-edit {
+        flex-shrink: 0;
+        margin-left: 12rpx;
+        padding: 4rpx 12rpx;
+        border-radius: 8rpx;
+        background: #FAF6F0;
+        color: $primary;
+        font-size: 22rpx;
+        font-weight: 600;
     }
 
     .people-modifier {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 20rpx 0;
+        padding: 20rpx 0 4rpx;
 
         .people-copy {
             display: flex;
@@ -1671,17 +1768,21 @@ page {
             display: flex;
             align-items: center;
             gap: 0;
-            border: 1rpx solid #E0E0E0;
-            border-radius: 8rpx;
+            border: 1rpx solid #DDD5CB;
+            border-radius: 10rpx;
             overflow: hidden;
             .stepper-btn {
                 width: 60rpx;
-                height: 52rpx;
-                line-height: 52rpx;
+                height: 54rpx;
+                line-height: 54rpx;
                 text-align: center;
                 font-size: 32rpx;
                 color: $primary;
                 background: #FFF;
+                &.disabled {
+                    color: #CBC3BA;
+                    background: #FAF8F5;
+                }
             }
             .stepper-num {
                 min-width: 62rpx;
@@ -2239,9 +2340,11 @@ page {
 
 // 确认页信息层级
 .price-section {
-    margin: 0 0 16rpx;
+    margin: 16rpx 22rpx 0;
     padding: 28rpx;
-    border-radius: 0;
+    border-radius: 20rpx;
+    border: 1rpx solid $light-gray;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     background: #FFF;
 
     .price-heading {
@@ -2429,9 +2532,11 @@ page {
 }
 
 .addons-section {
-    margin: 0 0 16rpx;
+    margin: 16rpx 22rpx 0;
     padding: 28rpx;
-    border-radius: 0;
+    border-radius: 20rpx;
+    border: 1rpx solid $light-gray;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
 
     .section-title {
         gap: 20rpx;
@@ -2484,9 +2589,11 @@ page {
 }
 
 .remark-section {
-    margin: 0 0 16rpx;
+    margin: 16rpx 22rpx 0;
     padding: 24rpx 28rpx;
-    border-radius: 0;
+    border-radius: 20rpx;
+    border: 1rpx solid $light-gray;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     gap: 20rpx;
 
     .remark-copy {
@@ -2514,10 +2621,11 @@ page {
 }
 
 .booking-notice {
-    margin: 0 0 16rpx;
+    margin: 16rpx 22rpx 24rpx;
     padding: 28rpx;
-    border: none;
-    border-radius: 0;
+    border: 1rpx solid $light-gray;
+    border-radius: 20rpx;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     background: #FFF;
 
     .booking-notice-title {

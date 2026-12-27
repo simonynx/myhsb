@@ -90,12 +90,12 @@
                 <text>{{ slotsSummary }}</text>
             </view>
 
-            <view class="slots-grid" v-if="displaySlots.length > 0">
+            <view class="slots-grid" v-if="displaySlots.length > 0" @tap="goToAppoint">
                 <view
                     v-for="(slot, si) in displaySlots"
                     :key="si"
                     class="slot-item"
-                    :class="slot.statusClass"
+                    :class="[slot.statusClass, slot.isOffpeak ? 'offpeak' : '']"
                 >
                     <text class="slot-time">{{ slot.displayTime }}</text>
                     <view class="slot-bar"></view>
@@ -109,6 +109,10 @@
                 <view class="legend-item">
                     <view class="legend-dot available"></view>
                     <text>可预约</text>
+                </view>
+                <view class="legend-item" v-if="currentOffpeakHours.length > 0">
+                    <view class="legend-dot offpeak"></view>
+                    <text>闲时优惠</text>
                 </view>
                 <view class="legend-item">
                     <view class="legend-dot booked"></view>
@@ -279,6 +283,7 @@
                             :isQuantum="true"
                             :timeInterval="1"
                             :disableTimeSlot="disableTimeSlot"
+                            :offpeakHours="currentOffpeakHours"
                             :beginTime="currentBeginTime"
                             :endTime="currentEndTime"
                             :selectedDate="currentSelectDate"
@@ -348,15 +353,27 @@ export default {
 
     computed: {
         ...mapState(['hasLogin', 'token', 'constance']),
+        currentOffpeakHours() {
+            if (!this.room || !this.currentSelectDate) return [];
+            const hours = [];
+            (OFFPEAK.rulesForWeekday(this.room, this.currentSelectDate) || []).forEach(function(r) {
+                for (let h = r.hour_start; h < r.hour_end; h++) {
+                    if (hours.indexOf(h) === -1) hours.push(h);
+                }
+            });
+            return hours;
+        },
         displaySlots() {
             const blocked = this.availabilityByDate[this.currentSelectDate];
             if (!Array.isArray(blocked)) return [];
+            const offpeakHours = this.currentOffpeakHours;
             const slots = [];
             const today = this.currentSelectDate === OFFPEAK.dateKey(new Date());
             const currentHour = today ? new Date().getHours() : -1;
             for (let h = this.room.opening_hours_start; h < this.room.opening_hours_end; h++) {
                 const status = h <= currentHour ? 2 : blocked.indexOf(h) !== -1 ? 3 : 1;
                 slots.push({ start: h, end: h + 1, status: status,
+                    isOffpeak: status === 1 && offpeakHours.indexOf(h) !== -1,
                     statusClass: this._getSlotClass(status), displayTime: this.formatDisplayHour(h) });
             }
             return slots;
@@ -788,12 +805,6 @@ export default {
         },
 
         goToAppoint() {
-            if (!this.hasLogin) {
-                uni.showModal({ title: '提示', content: '请先登录再预约', success: (res) => {
-                    if (res.confirm) this.loginAndRegister();
-                }});
-                return;
-            }
             if (this.specClass === 'show') {
                 this.specClass = 'hide';
                 setTimeout(() => { this.specClass = 'none'; }, 250);
@@ -841,6 +852,12 @@ export default {
         },
 
         handleDirectBook() {
+            if (!this.hasLogin) {
+                uni.showModal({ title: '提示', content: '请先登录再预约', success: (res) => {
+                    if (res.confirm) this.loginAndRegister();
+                }});
+                return;
+            }
             const selectedTimes = this.$refs.timesComponent && this.$refs.timesComponent.getSelection();
             const times = this.getContinuousBookingTimes(selectedTimes);
             if (!times || !times.length) {
@@ -945,14 +962,14 @@ export default {
 </script>
 
 <style lang="scss">
-$primary: #D96337;
+$primary: #C96B3F;
 $gold: #D99028;
-$green: #4F7652;
+$green: #4E7754;
 $red: #B5534F;
-$dark: #302E2B;
-$gray: #817B73;
-$light-gray: #ECE9E4;
-$bg: #F7F6F2;
+$dark: #332D28;
+$gray: #8B8178;
+$light-gray: #EAE3DA;
+$bg: #F7F5F1;
 $card-bg: #FFFFFF;
 
 page { background: $bg; padding-bottom: 120rpx; }
@@ -1186,7 +1203,10 @@ page { background: $bg; padding-bottom: 120rpx; }
 // 时段卡片
 .slots-card {
     background: #fff;
-    margin: 0 0 16rpx;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .card-title {
@@ -1241,6 +1261,8 @@ page { background: $bg; padding-bottom: 120rpx; }
         .slot-bar { width: 42rpx; height: 8rpx; border-radius: 4rpx; }
 
         &.available .slot-bar { background: $green; }
+        &.offpeak .slot-bar { background: $primary; }
+        &.offpeak .slot-time { color: $primary; font-weight: 700; }
         &.booked .slot-bar { background: $red; }
         &.past .slot-bar { background: #DDD; }
     }
@@ -1257,6 +1279,7 @@ page { background: $bg; padding-bottom: 120rpx; }
 
     .slots-legend {
         display: flex;
+        flex-wrap: wrap;
         gap: 20rpx;
 
         .legend-item {
@@ -1270,6 +1293,7 @@ page { background: $bg; padding-bottom: 120rpx; }
                 width: 12rpx; height: 12rpx;
                 border-radius: 50%;
                 &.available { background: $green; }
+                &.offpeak { background: $primary; }
                 &.booked { background: $red; }
                 &.past { background: #DDD; }
             }
@@ -1280,7 +1304,10 @@ page { background: $bg; padding-bottom: 120rpx; }
 // 设施卡片
 .facility-card {
     background: #fff;
-    margin: 0 0 16rpx;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .card-title {
@@ -1319,7 +1346,10 @@ page { background: $bg; padding-bottom: 120rpx; }
 // 门店卡片
 .store-card {
     background: #fff;
-    margin: 0 0 16rpx;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .store-header {
@@ -1385,7 +1415,10 @@ page { background: $bg; padding-bottom: 120rpx; }
 // 介绍卡片
 .desc-card {
     background: #fff;
-    margin: 0 0 16rpx;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .card-title {
@@ -1465,7 +1498,10 @@ page { background: $bg; padding-bottom: 120rpx; }
 // 预约说明卡片
 .notice-card {
     background: #fff;
-    margin: 0 0 16rpx;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .notice-section-title {
@@ -1513,7 +1549,10 @@ page { background: $bg; padding-bottom: 120rpx; }
 
 // 增值服务卡片
 .addon-card {
-    margin: 0 0 16rpx;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
     background: #FFF;
 
@@ -1796,14 +1835,14 @@ page { background: $bg; padding-bottom: 120rpx; }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes slideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
 
-.price-card { border-radius: 0 0 24rpx 24rpx; }
+.price-card { border-radius: 20rpx; }
 .price-context { display: block; color: #76685D; font-size: 24rpx; margin-bottom: 12rpx; }
 .price-card .price-main { flex-wrap: wrap; row-gap: 10rpx; }
 .price-card .price-main .price-discount-badge { background: #F8E8DC; color: #9D4724; font-weight: 600; }
 .price-inclusion { display: block; margin-top: 16rpx; color: #71645A; font-size: 24rpx; line-height: 1.6; }
 .price-card .offpeak-hint { background: #FFF7ED; }
 .price-card .offpeak-hint-text { font-size: 24rpx; }
-.rate-policy-card { margin-bottom: 16rpx; padding: 28rpx; background: #fff; }
+.rate-policy-card { margin: 0 20rpx 18rpx; border-radius: 20rpx; border: 1rpx solid #EAE3DA; box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04); padding: 28rpx; background: #fff; }
 .rate-policy-card .card-title { font-size: 28rpx; font-weight: 700; margin-bottom: 16rpx; }
 .policy-row { display: flex; justify-content: space-between; gap: 16rpx; padding: 16rpx 0; font-size: 24rpx; border-bottom: 1rpx solid #EEE6DE; }
 .policy-note { display: block; margin-top: 12rpx; color: #786A60; font-size: 23rpx; line-height: 1.7; }
@@ -1812,11 +1851,11 @@ page { background: $bg; padding-bottom: 120rpx; }
 .time-popup .panel-header .panel-meta { min-width: 0; }
 .time-popup .panel-header .panel-meta .panel-price { font-size: 22rpx; color: #7D7066; font-weight: 400; }
 .time-popup .panel-footer { flex-direction: column; align-items: stretch; gap: 20rpx; }
-.time-popup .panel-footer .pf-info .pf-count { font-size: 32rpx; color: #BC4D25; }
+.time-popup .panel-footer .pf-info .pf-count { font-size: 32rpx; color: #C96B3F; }
 .time-popup .panel-footer .pf-entry { display: block; font-size: 22rpx; color: #71645A; margin-top: 4rpx; }
 .time-popup .panel-footer .pf-btns { display: flex; width: 100%; gap: 16rpx; }
-.time-popup .panel-footer .pf-btn { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 12rpx; text-align: center; }
+.time-popup .panel-footer .pf-btn { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 12rpx; text-align: center; border-radius: 12rpx; }
 .time-popup .panel-footer .pf-btn.book { min-width: 0; }
-.time-popup .panel-footer .pf-btn.group { background: #FFF7EF; color: #8D5E43; border: 1rpx solid #E7D4C4; }
-.time-popup .panel-footer .pf-btn.book { background: #C9572D; color: #FFF; }
+.time-popup .panel-footer .pf-btn.group { background: #F2F8F3; color: #4E7754; border: 1rpx solid #B8CEBC; }
+.time-popup .panel-footer .pf-btn.book { background: #C96B3F; color: #FFF; }
 </style>

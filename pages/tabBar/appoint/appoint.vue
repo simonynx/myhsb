@@ -1,11 +1,8 @@
 <template>
     <view class="page">
-        <!-- 顶部状态栏占位 -->
-        <view class="status-bar-placeholder"></view>
-
-        <!-- 导航栏 -->
-        <view class="nav-bar">
-            <text class="nav-title">预约</text>
+        <!-- 顶部自定义导航栏（精确适配状态栏与胶囊） -->
+        <view class="custom-nav-wrap" :style="navBarStyle">
+            <text class="nav-title">预约包厢</text>
         </view>
 
         <!-- 周日历 -->
@@ -45,7 +42,21 @@
             </view>
         </view>
 
-        <!-- 房间列表 -->
+        <!-- 快捷筛选 + 时段图例 -->
+        <view class="filter-bar" v-if="!loading && roomList.length > 0">
+            <view class="filter-pills">
+                <view
+                    v-for="tab in roomFilterTabs"
+                    :key="tab.key"
+                    class="filter-pill"
+                    :class="roomFilter === tab.key ? 'active' : ''"
+                    @click="roomFilter = tab.key"
+                >
+                    <text>{{ tab.label }}</text>
+                </view>
+            </view>
+        </view>
+
         <!-- 时段图例 -->
         <view class="slot-legend" v-if="!loading">
             <view class="legend-item">
@@ -76,19 +87,20 @@
 
         <view class="room-list" v-if="!loading">
             <view class="list-header">
-                <text class="list-count">共 {{ roomList.length }} 个包厢</text>
+                <text class="list-count">共 {{ visibleRoomList.length }} 个包厢</text>
                 <view class="list-tip" v-if="selectedDayInfo.isToday">
                     <text class="tip-icon">⏰</text>
-                    <text>今天 {{ currentHour }}:00 之前的时段不可选</text>
+                    <text>{{ currentHour }}:00 前时段已过</text>
                 </view>
             </view>
 
             <!-- 房间卡片 -->
             <view
                 class="room-card"
-                v-for="(room, idx) in (roomList || [])"
+                :class="room.isPreferredPromo ? 'is-preferred' : ''"
+                v-for="room in visibleRoomList"
                 :key="room.object_id"
-                @click="goDetail(idx)"
+                @click="goDetail(room)"
             >
                 <!-- 左侧图片 -->
                 <view class="card-img-wrap">
@@ -106,6 +118,9 @@
                         <text v-else-if="room.statusClass === 'partial'">部分可约</text>
                         <text v-else>可预约</text>
                     </view>
+                    <view class="preferred-badge" v-if="room.isPreferredPromo">
+                        <text>推荐特惠</text>
+                    </view>
                 </view>
 
                 <!-- 右侧信息 -->
@@ -115,17 +130,16 @@
                         <text class="seats-badge" v-if="room.seats_count">{{ room.seats_count }}人</text>
                     </view>
 
-                    <!-- 时段可用情况 - 升级版色块 -->
+                    <!-- 完整营业时段可用情况 -->
                     <view class="time-slots" v-if="room.appoints && room.appoints.length">
                         <view
-                            v-for="(slot, si) in room.appoints.slice(0, 10)"
+                            v-for="(slot, si) in room.appoints"
                             :key="si"
                             class="slot-block"
                             :class="[slot.statusClass, slot.isOffpeak ? 'offpeak' : '']"
                         >
                             <text class="slot-hour">{{ String(slot.start).padStart(2, '0') }}</text>
                         </view>
-                        <text class="slot-more" v-if="room.appoints.length > 10">+{{ room.appoints.length - 10 }}</text>
                     </view>
 
                     <!-- 标签 -->
@@ -148,28 +162,29 @@
                                 <text class="price-num">{{ room.price_per_hour / 100 }}</text>
                                 <text class="price-unit">/小时</text>
                             </view>
-
+                            <text class="price-person-hint" v-if="room.personPriceText">另加 ¥{{ room.personPriceText }}/人入场费</text>
                         </view>
                         <view
                             class="book-btn"
                             :class="room.isFullyBooked ? 'disabled' : 'ready'"
-                            @click.stop="handleAppointButtonClick(idx)"
+                            @click.stop="handleAppointButtonClick(room)"
                         >
                             <text>{{ room.isFullyBooked ? '已满' : (groupIntentVisible ? '选时段组局' : '选时段') }}</text>
                         </view>
                     </view>
-                            <view class="offpeak-tag" v-if="room.offpeakDayText">
-                                <text class="offpeak-tag-deal" v-if="room.offpeakDayCoupleText">双人2小时 ¥{{ room.offpeakDayCoupleText }}起 · 含两人入场费</text>
-                                <text class="offpeak-tag-window" v-if="room.offpeakDayWindow">{{ room.offpeakDayWindow }}</text>
-                            </view>
+                    <view class="offpeak-tag" v-if="room.offpeakDayText">
+                        <text class="offpeak-tag-deal" v-if="room.offpeakDayCoupleText">双人2小时 ¥{{ room.offpeakDayCoupleText }}起 · 含两人入场费</text>
+                        <text class="offpeak-tag-window" v-if="room.offpeakDayWindow">{{ room.offpeakDayWindow }}</text>
+                    </view>
                 </view>
             </view>
 
             <!-- 空状态 -->
-            <view class="empty-section" v-if="roomList.length === 0">
+            <view class="empty-section" v-if="visibleRoomList.length === 0">
                 <text class="empty-icon">空</text>
-                <text class="empty-title">当天暂无可预约的包厢</text>
-                <text class="empty-sub">换个日期看看其他空档</text>
+                <text class="empty-title">{{ roomFilter === 'all' ? '当天暂无可预约的包厢' : '当前筛选下暂无包厢' }}</text>
+                <text class="empty-sub">{{ roomFilter === 'all' ? '换个日期看看其他空档' : '点击下方查看当天全部包厢' }}</text>
+                <view class="empty-reset-btn" v-if="roomFilter !== 'all'" @click="roomFilter = 'all'">查看全部包厢</view>
             </view>
         </view>
 
@@ -200,6 +215,7 @@
                             :isQuantum="true"
                             :timeInterval="1"
                             :disableTimeSlot="disableTimeSlot"
+                            :offpeakHours="currentOffpeakHours"
                             :beginTime="currentBeginTime"
                             :endTime="currentEndTime"
                             :selectedDate="currentSelectDate"
@@ -243,8 +259,11 @@ export default {
 
     data() {
         return {
+            navBarStyle: '',
             specClass: 'none',
             roomList: [],
+            roomFilter: 'all',
+            preferredRoomId: '',
             selectedDayIndex: 0,
             weekDays: [],
             currentSelectDate: '',
@@ -285,6 +304,44 @@ export default {
         panelPricing() {
             return OFFPEAK.selectionView(this.currentSelectItem, this.currentSelectDate, this.specSelected);
         },
+        currentOffpeakHours() {
+            if (!this.currentSelectItem || !this.currentSelectDate) return [];
+            const hours = [];
+            (OFFPEAK.rulesForWeekday(this.currentSelectItem, this.currentSelectDate) || []).forEach(function(r) {
+                for (let h = r.hour_start; h < r.hour_end; h++) {
+                    if (hours.indexOf(h) === -1) hours.push(h);
+                }
+            });
+            return hours;
+        },
+        roomFilterTabs() {
+            const list = this.roomList || [];
+            const availCount = list.filter(r => !r.isFullyBooked).length;
+            const offpeakCount = list.filter(r => !!r.offpeakDayText).length;
+            const tabs = [
+                { key: 'all', label: '全部 ' + list.length },
+                { key: 'available', label: '可约 ' + availCount },
+            ];
+            if (offpeakCount > 0) {
+                tabs.push({ key: 'offpeak', label: '闲时特惠 ' + offpeakCount });
+            }
+            return tabs;
+        },
+        visibleRoomList() {
+            const list = (this.roomList || []).map(room => Object.assign({}, room, {
+                isPreferredPromo: !!this.preferredRoomId && String(room.object_id) === String(this.preferredRoomId),
+            }));
+            let filtered = list;
+            if (this.roomFilter === 'available') {
+                filtered = list.filter(r => !r.isFullyBooked);
+            } else if (this.roomFilter === 'offpeak') {
+                filtered = list.filter(r => !!r.offpeakDayText);
+            }
+            if (this.preferredRoomId) {
+                filtered = filtered.slice().sort((a, b) => (b.isPreferredPromo ? 1 : 0) - (a.isPreferredPromo ? 1 : 0));
+            }
+            return filtered;
+        },
         // 当天任一房间有闲时规则时，时段图例展示"闲时优惠"
         hasOffpeakToday() {
             return (this.roomList || []).some(function(r) { return !!r.offpeakDayText; });
@@ -300,6 +357,7 @@ export default {
         },
     },
     onLoad() {
+        this.initNavBar();
         this.buildWeekDays();
         this.fetchRoomList({ force: true, initial: true });
     },
@@ -313,6 +371,8 @@ export default {
             if (Date.now() - intent.createdAt < 5 * 60 * 1000) {
                 const idx = this.weekDays.findIndex(day => this.formatDate(day.fullDate) === intent.date);
                 if (idx >= 0) { this.selectedDayIndex = idx; this.currentSelectDate = intent.date; }
+                this.preferredRoomId = intent.roomId ? String(intent.roomId) : '';
+                this.roomFilter = 'all';
             }
         }
         // 优惠日当天给本 tab 挂角标（pages.json 里预约是第 3 个 tab）
@@ -336,6 +396,23 @@ export default {
 
     methods: {
         ...mapActions(['loginAndRegister', 'getUserInfo']),
+
+        initNavBar() {
+            try {
+                const info = uni.getSystemInfoSync();
+                const statusHeight = Math.max(0, Number(info.statusBarHeight) || 0);
+                let height = statusHeight + 44;
+                if (typeof uni.getMenuButtonBoundingClientRect === 'function') {
+                    const menu = uni.getMenuButtonBoundingClientRect();
+                    if (menu && menu.height > 0 && menu.top >= statusHeight && menu.bottom > menu.top) {
+                        height = menu.bottom + Math.max(4, menu.top - statusHeight);
+                    }
+                }
+                this.navBarStyle = 'padding-top:' + statusHeight + 'px;height:' + height + 'px;';
+            } catch (e) {
+                this.navBarStyle = '';
+            }
+        },
 
         loadGroupCreateIntent() {
             let intent = null;
@@ -406,6 +483,7 @@ export default {
             if (this.selectedDayIndex === idx) return;
             this.selectedDayIndex = idx;
             this.currentSelectDate = this.formatDate(this.weekDays[idx].fullDate);
+            this.preferredRoomId = '';
             this.fetchRoomList({ force: true, initial: !this.roomList.length });
         },
 
@@ -477,6 +555,7 @@ export default {
                     item.offpeakDayText = view.hasOffpeak;
                     item.offpeakDayPriceText = view.priceText;
                     item.basePriceText = view.baseText;
+                    item.personPriceText = item.price_per_person ? OFFPEAK.formatYuan(item.price_per_person) : '';
                     item.offpeakDayCoupleText = deal ? deal.totalText : '';
                     item.offpeakDiscountText = view.discountText;
                     item.offpeakDayWindow = deal ? deal.windowText : '按所选时段计价';
@@ -531,8 +610,8 @@ export default {
             return room.appoints.every(s => s.status !== 1);
         },
 
-        goDetail(idx) {
-            const room = this.roomList[idx];
+        goDetail(roomOrIdx) {
+            const room = typeof roomOrIdx === 'number' ? this.roomList[roomOrIdx] : roomOrIdx;
             if (!room) return;
             this.$store.commit('setCurrentRoom', room);
             uni.navigateTo({
@@ -540,8 +619,8 @@ export default {
             });
         },
 
-        handleAppointButtonClick(idx) {
-            const room = this.roomList[idx];
+        handleAppointButtonClick(roomOrIdx) {
+            const room = typeof roomOrIdx === 'number' ? this.roomList[roomOrIdx] : roomOrIdx;
             if (!room) {
                 return;
             }
@@ -551,8 +630,8 @@ export default {
             if (this.isRoomFullyBooked(room)) return;
             this.currentSelectItem = room;
             this.$store.commit('setCurrentRoom', room);
-            this.currentBeginTime = room.opening_hours_start + ':00:00';
-            this.currentEndTime = room.opening_hours_end + ':00:00';
+            this.currentBeginTime = this._padHour(room.opening_hours_start) + ':00:00';
+            this.currentEndTime = this._padHour(room.opening_hours_end) + ':00:00';
             this.disableTimeSlot = [];
 
             // Disable already booked slots
@@ -742,25 +821,48 @@ page {
     min-height: 100vh;
 }
 
-.status-bar-placeholder {
-    height: var(--status-bar-height, 44px);
-    background: #FFFFFF;
-}
-
-.nav-bar {
+.custom-nav-wrap {
     display: flex;
     align-items: center;
     justify-content: center;
-    position: relative;
-    height: 88rpx;
+    padding-top: env(safe-area-inset-top);
+    height: calc(env(safe-area-inset-top) + 88rpx);
+    box-sizing: border-box;
     background: #FFFFFF;
-    border-bottom: 1rpx solid #ECE7E1;
+    border-bottom: 1rpx solid #EFE9E2;
 
     .nav-title {
-        font-size: 34rpx;
-        font-weight: bold;
+        font-size: 32rpx;
+        font-weight: 800;
         color: $dark;
         letter-spacing: 0;
+    }
+}
+
+.filter-bar {
+    padding: 16rpx 24rpx 6rpx;
+}
+
+.filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    flex-wrap: wrap;
+}
+
+.filter-pill {
+    padding: 10rpx 22rpx;
+    border-radius: 999rpx;
+    background: #FFFFFF;
+    border: 1rpx solid #E5DDD2;
+    font-size: 23rpx;
+    font-weight: 600;
+    color: #7A6C5F;
+
+    &.active {
+        background: #FFF2EB;
+        border-color: $primary;
+        color: $primary;
     }
 }
 
@@ -923,70 +1025,59 @@ page {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 24rpx 30rpx 16rpx;
-    margin: 0 20rpx;
-    background: #FBF8F4;
-    border-radius: 16rpx 16rpx 0 0;
+    padding: 8rpx 6rpx 16rpx;
 
     .list-count {
-        font-size: 26rpx;
+        font-size: 25rpx;
         color: $dark;
-        font-weight: bold;
+        font-weight: 700;
     }
 
     .list-tip {
         display: flex;
         align-items: center;
-        font-size: 22rpx;
+        font-size: 21rpx;
         color: $gray;
-        background: #FFF8F0;
-        padding: 8rpx 16rpx;
-        border-radius: 20rpx;
-        border: 1rpx solid rgba(232, 120, 74, 0.1);
+        background: #FFFFFF;
+        padding: 6rpx 14rpx;
+        border-radius: 999rpx;
+        border: 1rpx solid #E8E1D8;
 
         .tip-icon {
             margin-right: 6rpx;
-            font-size: 22rpx;
+            font-size: 20rpx;
         }
     }
 }
 
 // 房间卡片
 .room-list {
-    padding: 0 20rpx 20rpx;
+    padding: 0 24rpx calc(28rpx + env(safe-area-inset-bottom));
 }
 
 .room-card {
     background: $card-bg;
-    border-radius: 16rpx;
+    border-radius: 22rpx;
     overflow: hidden;
-    margin-bottom: 18rpx;
+    margin-bottom: 20rpx;
     display: block;
-    box-shadow: 0 6rpx 18rpx rgba(62, 45, 32, 0.07);
-    transition: transform 0.25s, box-shadow 0.25s;
-    border: 1rpx solid #E9E3DC;
+    box-shadow: 0 6rpx 20rpx rgba(51, 45, 40, 0.06);
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 1rpx solid #EAE3DA;
     position: relative;
 
-    &::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 280rpx;
-        bottom: 20rpx;
-        width: 5rpx;
-        border-radius: 0 6rpx 6rpx 0;
-        background: $primary;
-        z-index: 3;
+    &.is-preferred {
+        border-color: #DDA181;
+        box-shadow: 0 10rpx 26rpx rgba(201, 107, 63, 0.14);
     }
 
     &:active {
-        transform: scale(0.98);
-        box-shadow: 0 6rpx 20rpx rgba(160, 120, 80, 0.08);
+        transform: scale(0.99);
     }
 
     .card-img-wrap {
         width: 100%;
-        height: 280rpx;
+        height: 296rpx;
         position: relative;
         overflow: hidden;
     }
@@ -994,7 +1085,6 @@ page {
     .card-img {
         width: 100%;
         height: 100%;
-        border-radius: 16rpx 16rpx 0 0;
     }
 
     // 图片底部渐变遮罩
@@ -1003,15 +1093,15 @@ page {
         bottom: 0;
         left: 0;
         right: 0;
-        height: 80rpx;
-        background: linear-gradient(to top, rgba(0,0,0,0.4), transparent);
+        height: 84rpx;
+        background: linear-gradient(to top, rgba(28, 24, 20, 0.36), transparent);
         pointer-events: none;
     }
 
     .status-badge {
         position: absolute;
-        top: 14rpx;
-        left: 14rpx;
+        top: 16rpx;
+        left: 16rpx;
         padding: 6rpx 16rpx;
         border-radius: 10rpx;
         font-size: 22rpx;
@@ -1031,13 +1121,26 @@ page {
         }
     }
 
+    .preferred-badge {
+        position: absolute;
+        top: 16rpx;
+        right: 16rpx;
+        padding: 6rpx 16rpx;
+        border-radius: 10rpx;
+        background: rgba(201, 107, 63, 0.94);
+        color: #FFF;
+        font-size: 21rpx;
+        font-weight: 700;
+    }
+
     .card-info {
         width: 100%;
-        padding: 16rpx 24rpx 20rpx;
+        padding: 20rpx 24rpx 22rpx;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         min-height: 180rpx;
+        box-sizing: border-box;
     }
 
     .card-header {
@@ -1047,73 +1150,71 @@ page {
 
         .card-name {
             font-size: 32rpx;
-            font-weight: bold;
+            font-weight: 800;
             color: $dark;
             line-height: 1.3;
         }
 
         .seats-badge {
             font-size: 22rpx;
-            color: #5C554E;
-            background: #F2EFEA;
-            padding: 4rpx 12rpx;
+            color: #5C534A;
+            background: #F4EFE9;
+            padding: 4rpx 14rpx;
             border-radius: 8rpx;
-            font-weight: 500;
+            font-weight: 600;
         }
     }
 
-    // 时段色块 - 升级版
+    // 时段色块 - 完整营业时段
     .time-slots {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 10rpx;
-        margin: 10rpx 0;
+        gap: 8rpx;
+        margin: 14rpx 0 12rpx;
 
         .slot-block {
-            width: 48rpx;
-            height: 48rpx;
-            border-radius: 50%;
+            width: 44rpx;
+            height: 40rpx;
+            border-radius: 10rpx;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 22rpx;
-            font-weight: bold;
+            font-size: 20rpx;
+            font-weight: 700;
 
             &.available {
-                background: #C8E6C9;
-                color: #2E7D32;
-                border: 1rpx solid rgba(46,125,50,0.2);
+                background: #EAF4EC;
+                color: #3D6B44;
+                border: 1rpx solid #CBE2CF;
             }
             &.offpeak.available {
-                background: $offpeak-bg-end;
-                color: $offpeak-title;
-                border: 1rpx solid $offpeak-border;
+                background: #FFF1E2;
+                color: #B95730;
+                border: 1rpx solid #F1C9A3;
             }
             &.past {
-                background: #F5F5F5;
-                color: #BBB;
+                background: #F3F1EE;
+                color: #BDB5AD;
             }
             &.booked {
-                background: #FCE4EC;
-                color: #C62828;
-                border: 1rpx solid rgba(198,40,40,0.15);
+                background: #F9EAE8;
+                color: #B5534F;
+                border: 1rpx solid #EED0CC;
             }
 
             .slot-hour {
-                font-size: 22rpx;
-                font-weight: bold;
+                font-size: 20rpx;
+                font-weight: 700;
             }
         }
+    }
 
-        .slot-more {
-            font-size: 22rpx;
-            color: $gray;
-            margin-left: 4rpx;
-            line-height: 48rpx;
-            font-weight: bold;
-        }
+    .price-person-hint {
+        margin-top: 6rpx;
+        font-size: 21rpx;
+        color: $gray;
     }
 
     .card-tags {
@@ -1281,6 +1382,16 @@ page {
     .empty-sub {
         font-size: 26rpx;
         color: $gray;
+    }
+
+    .empty-reset-btn {
+        margin-top: 28rpx;
+        padding: 14rpx 36rpx;
+        border-radius: 12rpx;
+        background: $primary;
+        color: #FFF;
+        font-size: 25rpx;
+        font-weight: 700;
     }
 }
 
@@ -1572,16 +1683,20 @@ page {
             transition: background 0.2s;
 
             &.group {
-                background: $green;
+                border: 1rpx solid #B8CEBC;
+                background: #F2F8F3;
+                color: $green;
                 &.disabled {
-                    background: #CCC;
+                    border-color: #E2DDD6;
+                    background: #F4F2EF;
+                    color: #B4ACA4;
                 }
             }
 
             &.book {
                 background: $primary;
                 &.disabled {
-                    background: #CCC;
+                    background: #D6CFC7;
                 }
             }
         }

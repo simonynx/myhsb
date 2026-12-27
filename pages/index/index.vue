@@ -100,20 +100,22 @@
 			</view>
 		</view>
 
-		<view class="weekday-banner" v-if="weekdayDiscount.enabled" @tap="goPromoReserve">
+		<view class="weekday-banner" hover-class="home-action-pressed" v-if="weekdayDiscount.enabled" @tap="goPromoReserve">
 			<view class="weekday-banner-top">
 				<text class="weekday-banner-badge">闲时轻松玩</text>
 				<text class="weekday-banner-status">{{ weekdayDiscount.isToday ? '今日可享' : '可提前预约' }}</text>
 			</view>
-			<view class="weekday-banner-offer">
-				<text class="weekday-banner-title">双人 · 2小时</text>
-				<view class="weekday-banner-price"><text class="weekday-price-currency">¥</text><text class="weekday-price-value">{{ promoPriceText }}</text><text class="weekday-price-unit">起</text></view>
-			</view>
-			<text class="weekday-banner-sub">{{ weekdayDiscount.conditionText }}</text>
-			<view class="weekday-banner-bottom">
-				<text class="weekday-banner-note">含两人入场费 · 不含可选加购</text>
+			<view class="weekday-banner-body">
+				<view class="weekday-banner-left">
+					<view class="weekday-banner-offer">
+						<text class="weekday-banner-title">双人 · 2小时</text>
+						<view class="weekday-banner-price"><text class="weekday-price-currency">¥</text><text class="weekday-price-value">{{ promoPriceText }}</text><text class="weekday-price-unit">起</text></view>
+					</view>
+					<text class="weekday-banner-sub">{{ weekdayDiscount.conditionText }}</text>
+				</view>
 				<text class="weekday-banner-cta">查看时段 ›</text>
 			</view>
+			<text class="weekday-banner-note">含两人入场费 · 不含可选加购</text>
 		</view>
 
 		<!-- 三个核心消费场景 -->
@@ -126,7 +128,7 @@
 				<text class="section-heading-note">选好玩法就出发</text>
 			</view>
 			<view class="play-grid">
-				<view v-for="option in playOptions" :key="option.key" :class="option.className" @tap="handleSceneTap(option)">
+				<view v-for="option in playOptions" :key="option.key" :class="option.className" hover-class="home-action-pressed" @tap="handleSceneTap(option)">
 					<view class="play-option-head">
 						<view :class="option.iconClass" aria-hidden="true">
 							<view class="play-icon-detail a"></view><view class="play-icon-detail b"></view>
@@ -309,6 +311,17 @@
 				const deal = this.weekdayDiscount.cheapest;
 				return deal ? deal.totalText : '';
 			},
+			roomStartingPriceText() {
+				if (!Array.isArray(this.promoRooms) || !this.promoRooms.length) return '按时段计费';
+				const todayKey = this.formatDateKey(new Date(this.nowTimestamp || Date.now()));
+				let minFen = Infinity;
+				this.promoRooms.forEach(room => {
+					const view = OFFPEAK.dayPriceView(room, todayKey);
+					const price = view && view.price > 0 ? Number(view.price) : Number(room && room.price_per_hour);
+					if (isFinite(price) && price > 0 && price < minFen) minFen = price;
+				});
+				return isFinite(minFen) ? '¥' + OFFPEAK.formatYuan(minFen) + '/时起' : '按时段计费';
+			},
 			playOptions() {
 				const items = [
 					{
@@ -329,7 +342,7 @@
 						badge: '独立空间',
 						name: '预约包厢',
 						desc: '主机、聚会，选好房间和时段',
-						price: '按时段计费',
+						price: this.roomStartingPriceText,
 						actionText: '选房间',
 						action: 'reserve',
 						className: this.perlerEnabled ? 'play-option room' : 'play-option room full',
@@ -1389,7 +1402,7 @@ page {
 
 .page-wrapper {
 	min-height: 100vh;
-	padding-bottom: 32rpx;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
 	background: #F7F5F1;
 }
 
@@ -1599,41 +1612,70 @@ page {
 }
 
 .weekday-banner {
-	margin: 20rpx 24rpx 0;
-	padding: 24rpx;
-	border-radius: 24rpx;
+	margin: 18rpx 24rpx 0;
+	padding: 20rpx 22rpx;
+	border-radius: 22rpx;
 	border: 1rpx solid #EBD3B9;
-	background: linear-gradient(120deg, #FFF7E9, #F6E6CE);
+	background: linear-gradient(125deg, #FFF8EC, #F7E8D2);
+	box-shadow: 0 6rpx 18rpx rgba(168, 107, 63, 0.08);
 }
 
-.weekday-banner-top,
-.weekday-banner-bottom {
+.weekday-banner-top {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	flex-wrap: wrap;
 	gap: 12rpx;
 }
 
-.weekday-banner-badge { color: #9A4A26; font-size: 23rpx; font-weight: 700; }
-.weekday-banner-status { color: #78614B; font-size: 22rpx; }
+.weekday-banner-badge {
+	padding: 3rpx 12rpx;
+	border-radius: 8rpx;
+	background: rgba(185, 87, 48, 0.12);
+	color: #9A4A26;
+	font-size: 21rpx;
+	font-weight: 700;
+}
+
+.weekday-banner-status { color: #78614B; font-size: 21rpx; font-weight: 600; }
+
+.weekday-banner-body {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	margin-top: 10rpx;
+}
+
+.weekday-banner-left {
+	flex: 1;
+	min-width: 0;
+}
 
 .weekday-banner-offer {
 	display: flex;
 	align-items: baseline;
-	gap: 20rpx;
+	gap: 14rpx;
 	flex-wrap: wrap;
-	margin-top: 10rpx;
 }
 
-.weekday-banner-title { font-size: 30rpx; font-weight: 800; color: #513A28; }
-.weekday-banner-price { display: flex; align-items: baseline; gap: 4rpx; color: #AB4D26; }
-.weekday-price-currency { font-size: 28rpx; font-weight: 700; }
-.weekday-price-value { font-size: 50rpx; font-weight: 800; line-height: 1.15; }
-.weekday-price-unit { font-size: 22rpx; margin-left: 4rpx; }
-.weekday-banner-sub { display: block; margin: 10rpx 0 14rpx; font-size: 23rpx; color: #73583F; line-height: 1.5; overflow-wrap: anywhere; }
-.weekday-banner-note { flex: 1; min-width: 250rpx; font-size: 21rpx; line-height: 1.5; color: #78614B; }
-.weekday-banner-cta { padding: 12rpx 18rpx; border-radius: 12rpx; background: #B95730; color: #FFF; font-size: 23rpx; font-weight: 700; }
+.weekday-banner-title { font-size: 29rpx; font-weight: 800; color: #4A3423; }
+.weekday-banner-price { display: flex; align-items: baseline; gap: 3rpx; color: #B95730; }
+.weekday-price-currency { font-size: 26rpx; font-weight: 700; }
+.weekday-price-value { font-size: 46rpx; font-weight: 800; line-height: 1.1; }
+.weekday-price-unit { font-size: 22rpx; margin-left: 2rpx; }
+.weekday-banner-sub { display: block; margin-top: 6rpx; font-size: 22rpx; color: #73583F; line-height: 1.45; overflow-wrap: anywhere; }
+.weekday-banner-note { display: block; margin-top: 10rpx; padding-top: 10rpx; border-top: 1rpx dashed rgba(185, 87, 48, 0.18); font-size: 21rpx; line-height: 1.4; color: #836A53; }
+.weekday-banner-cta {
+	flex-shrink: 0;
+	padding: 14rpx 22rpx;
+	border-radius: 14rpx;
+	background: #C96B3F;
+	color: #FFF;
+	font-size: 23rpx;
+	font-weight: 700;
+	box-shadow: 0 4rpx 12rpx rgba(185, 87, 48, 0.22);
+	white-space: nowrap;
+}
 
 .notice-confirm {
 	margin-top: 22rpx;
@@ -1667,11 +1709,12 @@ page {
 
 .home-hero {
 	position: relative;
-	height: 540rpx;
-	margin: 16rpx 24rpx 0;
-	border-radius: 30rpx;
+	height: 496rpx;
+	margin: 12rpx 24rpx 0;
+	border-radius: 26rpx;
 	background: #E7DCCF;
 	overflow: hidden;
+	box-shadow: 0 14rpx 34rpx rgba(51, 45, 40, 0.13);
 }
 
 .hero-media,
@@ -1865,22 +1908,24 @@ page {
 
 .hero-book {
 	flex: 1;
-	background: #EAB78D;
-	color: #402C1E;
-	gap: 28rpx;
+	background: #C96B3F;
+	color: #FFF;
+	gap: 8rpx;
+	box-shadow: 0 8rpx 20rpx rgba(185, 87, 48, 0.34);
 }
 
-.hero-book text { font-size: 32rpx; }
+.hero-book text { font-size: 28rpx; }
 
 .hero-location {
 	flex: 1;
-	border: 1rpx solid rgba(255, 255, 255, 0.36);
-	background: rgba(255, 255, 255, 0.08);
+	border: 1rpx solid rgba(255, 255, 255, 0.44);
+	background: rgba(255, 255, 255, 0.16);
 	color: #FFF;
+	backdrop-filter: blur(8px);
 }
 
-.no-photo .hero-book { background: #B95730; color: #FFF; }
-.no-photo .hero-location { color: #665240; border-color: #CFB99F; background: rgba(255, 255, 255, 0.4); }
+.no-photo .hero-book { background: #C96B3F; color: #FFF; box-shadow: 0 8rpx 20rpx rgba(185, 87, 48, 0.24); }
+.no-photo .hero-location { color: #5C493A; border-color: #CFB99F; background: rgba(255, 255, 255, 0.65); }
 .home-action-pressed { opacity: 0.8; }
 
 .hero-dots {
@@ -1968,12 +2013,13 @@ page {
 
 .play-option {
 	min-width: 0;
-	min-height: 312rpx;
+	min-height: 304rpx;
 	padding: 24rpx;
 	box-sizing: border-box;
-	border: 1rpx solid #E5DDD2;
+	border: 1rpx solid #E6DDD2;
 	border-radius: 24rpx;
 	background: #FFF;
+	box-shadow: 0 6rpx 18rpx rgba(51, 45, 40, 0.045);
 	display: flex;
 	flex-direction: column;
 }
@@ -2127,7 +2173,7 @@ page {
 }
 
 .perler .play-option-price { color: #476B44; }
-.room .play-option-price { color: #76604E; font-size: 23rpx; }
+.room .play-option-price { color: #9A4A26; font-size: 25rpx; }
 
 .play-option-action {
 	font-size: 23rpx;
@@ -2137,40 +2183,42 @@ page {
 }
 
 .hall .play-option-action {
-	padding: 12rpx 22rpx;
-	border-radius: 12rpx;
-	background: #BB6037;
+	padding: 12rpx 24rpx;
+	border-radius: 14rpx;
+	background: #C96B3F;
 	color: #FFF;
+	box-shadow: 0 4rpx 12rpx rgba(201, 107, 63, 0.24);
 }
 
 .perler .play-option-action { color: #476B44; }
 
 .home-prompt {
-	margin: 28rpx 24rpx 0;
-	padding: 20rpx;
+	margin: 24rpx 24rpx 0;
+	padding: 22rpx;
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
-	border: 1rpx solid #E1D7CB;
-	border-radius: 14rpx;
+	border: 1rpx solid #E5DDD2;
+	border-radius: 20rpx;
 	background: #FFF;
+	box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
 }
 
 .home-prompt.invite { border-left: 6rpx solid #C96B3F; }
 .home-prompt.activity { border-left: 6rpx solid #4E7754; }
-.home-prompt.coupon { border-left: 6rpx solid #B34F43; }
-.home-prompt.checkin { border-left: 6rpx solid #D39A36; }
+.home-prompt.coupon { border-left: 6rpx solid #B5534F; }
+.home-prompt.checkin { border-left: 6rpx solid #D99028; }
 
 .home-prompt-icon {
 	width: 58rpx;
 	height: 58rpx;
-	border-radius: 8rpx;
+	border-radius: 14rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	background: #F3ECE5;
-	font-size: 23rpx;
+	background: #F5EEE6;
+	font-size: 24rpx;
 	font-weight: 800;
 	color: #6A5B50;
 }
@@ -2185,14 +2233,14 @@ page {
 
 .home-prompt-kicker {
 	display: block;
-	font-size: 19rpx;
+	font-size: 21rpx;
 	font-weight: 700;
 	color: #9B6A4E;
 }
 
 .home-prompt-title {
 	display: block;
-	margin-top: 3rpx;
+	margin-top: 4rpx;
 	font-size: 27rpx;
 	font-weight: 800;
 	line-height: 1.3;
@@ -2202,9 +2250,9 @@ page {
 .home-prompt-sub {
 	display: block;
 	margin-top: 5rpx;
-	font-size: 20rpx;
-	line-height: 1.4;
-	color: #81766D;
+	font-size: 22rpx;
+	line-height: 1.45;
+	color: #7D7269;
 }
 
 .home-prompt-side {
@@ -2215,53 +2263,54 @@ page {
 }
 
 .home-prompt-action {
-	font-size: 21rpx;
+	font-size: 22rpx;
 	font-weight: 800;
-	color: #B05E37;
+	color: #B95730;
 	white-space: nowrap;
 }
 
 .home-prompt-close {
 	margin-top: 12rpx;
 	padding: 4rpx 8rpx;
-	font-size: 20rpx;
+	font-size: 21rpx;
 	color: #A79C93;
 }
 
 .service-list {
 	display: flex;
 	flex-direction: column;
-	gap: 12rpx;
+	gap: 14rpx;
 }
 
 .service-row {
 	min-height: 118rpx;
-	padding: 18rpx 20rpx;
+	padding: 20rpx 22rpx;
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
 	box-sizing: border-box;
-	border: 1rpx solid #DDD7CF;
-	border-radius: 14rpx;
+	border: 1rpx solid #E5DDD2;
+	border-radius: 20rpx;
 	background: #FFF;
+	box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.035);
 }
 
 .service-mark,
 .social-mark,
 .store-row-mark {
-	width: 56rpx;
-	height: 56rpx;
-	border-radius: 8rpx;
+	width: 58rpx;
+	height: 58rpx;
+	border-radius: 14rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	font-size: 23rpx;
+	font-size: 24rpx;
 	font-weight: 800;
 }
 
 .service-row.perler .service-mark {
-	background: #2F8275;
+	background: #3F7B6C;
 	color: #FFF;
 }
 
@@ -2272,7 +2321,7 @@ page {
 
 .service-title {
 	display: block;
-	font-size: 26rpx;
+	font-size: 27rpx;
 	font-weight: 800;
 	color: #332D28;
 }
@@ -2280,28 +2329,29 @@ page {
 .service-sub {
 	display: block;
 	margin-top: 5rpx;
-	font-size: 20rpx;
-	line-height: 1.42;
-	color: #81766D;
+	font-size: 22rpx;
+	line-height: 1.45;
+	color: #7D7269;
 }
 
 .service-action {
 	flex-shrink: 0;
-	font-size: 20rpx;
+	font-size: 22rpx;
 	font-weight: 800;
-	color: #5F695F;
+	color: #5C6B5E;
 	white-space: nowrap;
 }
 
 .social-section {
-	margin: 28rpx 24rpx 0;
+	margin: 24rpx 24rpx 0;
 	padding: 24rpx;
 	display: flex;
 	align-items: center;
 	gap: 18rpx;
-	border: 1rpx solid #CED7CE;
+	border: 1rpx solid #CFE0D0;
 	border-radius: 24rpx;
-	background: #EDF3ED;
+	background: #EDF4EE;
+	box-shadow: 0 6rpx 16rpx rgba(78, 119, 84, 0.06);
 }
 
 .social-mark {
@@ -2311,51 +2361,55 @@ page {
 
 .social-kicker {
 	display: block;
-	font-size: 19rpx;
+	font-size: 21rpx;
 	font-weight: 700;
-	color: #55735A;
+	color: #4E7754;
 }
 
 .social-title {
 	display: block;
-	margin-top: 3rpx;
-	font-size: 28rpx;
+	margin-top: 4rpx;
+	font-size: 29rpx;
 	line-height: 1.3;
 	font-weight: 800;
-	color: #2F3D31;
+	color: #2E3D31;
 }
 
 .social-desc {
 	display: block;
 	margin-top: 6rpx;
-	font-size: 20rpx;
-	line-height: 1.42;
-	color: #677269;
+	font-size: 22rpx;
+	line-height: 1.45;
+	color: #5E6E61;
 }
 
 .social-action {
 	flex-shrink: 0;
-	font-size: 21rpx;
-	font-weight: 800;
-	color: #3F6745;
+	padding: 10rpx 18rpx;
+	border-radius: 12rpx;
+	background: #4E7754;
+	font-size: 22rpx;
+	font-weight: 700;
+	color: #FFF;
 	white-space: nowrap;
 }
 
 .store-panel {
-	border: 1rpx solid #DDD7CF;
+	border: 1rpx solid #E5DDD2;
 	border-radius: 24rpx;
 	background: #FFF;
+	box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
 	overflow: hidden;
 }
 
 .store-primary-row {
 	min-height: 124rpx;
-	padding: 20rpx;
+	padding: 22rpx;
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
 	box-sizing: border-box;
-	border-bottom: 1rpx solid #E8E2DB;
+	border-bottom: 1rpx solid #EFE9E2;
 }
 
 .store-row-mark {
@@ -2366,14 +2420,14 @@ page {
 .store-row-label,
 .store-detail-label {
 	display: block;
-	font-size: 19rpx;
-	color: #958A80;
+	font-size: 21rpx;
+	color: #8E8379;
 }
 
 .store-row-value {
 	display: block;
 	margin-top: 5rpx;
-	font-size: 24rpx;
+	font-size: 25rpx;
 	font-weight: 700;
 	line-height: 1.42;
 	color: #332D28;
@@ -2381,9 +2435,9 @@ page {
 
 .store-row-action {
 	flex-shrink: 0;
-	font-size: 21rpx;
+	font-size: 22rpx;
 	font-weight: 800;
-	color: #B05E37;
+	color: #B95730;
 }
 
 .store-detail-grid {
@@ -2398,40 +2452,40 @@ page {
 }
 
 .store-detail + .store-detail {
-	border-left: 1rpx solid #E8E2DB;
+	border-left: 1rpx solid #EFE9E2;
 }
 
 .store-detail-value {
 	display: block;
 	margin-top: 7rpx;
-	font-size: 24rpx;
+	font-size: 25rpx;
 	font-weight: 800;
 	line-height: 1.35;
 	color: #3E3731;
 }
 
-.store-detail-value.accent { color: #B05E37; }
+.store-detail-value.accent { color: #B95730; }
 
 .store-detail-action {
 	display: block;
 	margin-top: 8rpx;
-	font-size: 19rpx;
+	font-size: 21rpx;
 	color: #8A8077;
 }
 
 .home-review-list {
 	display: flex;
 	flex-direction: column;
-	gap: 12rpx;
+	gap: 14rpx;
 }
 
 .review-card {
 	padding: 22rpx;
 	box-sizing: border-box;
-	border: 1rpx solid #DDD7CF;
-	border-radius: 22rpx;
+	border: 1rpx solid #E5DDD2;
+	border-radius: 20rpx;
 	background: #FFF;
-	box-shadow: none;
+	box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.035);
 }
 
 .review-header {
@@ -2440,14 +2494,16 @@ page {
 }
 
 .review-avatar {
-	width: 52rpx;
-	height: 52rpx;
+	width: 54rpx;
+	height: 54rpx;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	background: #F1E8DE;
 	font-size: 24rpx;
+	font-weight: 700;
+	color: #7A5C46;
 }
 
 .review-meta {
@@ -2458,19 +2514,19 @@ page {
 
 .review-name {
 	display: block;
-	font-size: 24rpx;
+	font-size: 25rpx;
 	font-weight: 800;
 	color: #332D28;
 }
 
 .review-stars {
 	display: flex;
-	gap: 2rpx;
-	margin-top: 3rpx;
+	gap: 3rpx;
+	margin-top: 4rpx;
 }
 
 .star {
-	font-size: 18rpx;
+	font-size: 20rpx;
 	color: #D8D1C9;
 }
 
@@ -2478,37 +2534,37 @@ page {
 
 .review-badge {
 	flex-shrink: 0;
-	padding: 5rpx 10rpx;
+	padding: 5rpx 12rpx;
 	border-radius: 8rpx;
-	background: #F3ECE5;
-	font-size: 18rpx;
+	background: #F5EEE6;
+	font-size: 20rpx;
 	color: #9A5C3D;
 	white-space: nowrap;
 }
 
 .review-tag-line {
 	display: block;
-	margin-top: 13rpx;
-	font-size: 19rpx;
+	margin-top: 12rpx;
+	font-size: 21rpx;
 	color: #4E7754;
 }
 
 .review-text {
 	display: -webkit-box;
-	margin-top: 11rpx;
+	margin-top: 10rpx;
 	overflow: hidden;
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;
-	font-size: 23rpx;
-	line-height: 1.5;
-	color: #5F574F;
+	font-size: 24rpx;
+	line-height: 1.55;
+	color: #5C534A;
 }
 
 .review-time {
 	display: block;
 	margin-top: 8rpx;
-	font-size: 18rpx;
-	color: #A39A92;
+	font-size: 20rpx;
+	color: #9C9289;
 }
 
 @media screen and (max-width: 360px) {

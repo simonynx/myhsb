@@ -64,13 +64,13 @@
 
 	// 交易类型配置
 	var TYPE_MAP = [
-		{ keywords: ['充值'], label: '充值', icon: '💰', color: '#E65100', bg: '#FFF3E0' },
-		{ keywords: ['余额支付', '购买商品', '扣款', '抵扣余额', '预占余额'], label: '消费', icon: '💸', color: '#C62828', bg: '#FFEBEE' },
-		{ keywords: ['退款', '退还', '释放余额', '退出拼团', '解散', '冲突'], label: '退款', icon: '↩️', color: '#1565C0', bg: '#E3F2FD' },
-		{ keywords: ['积分兑换'], label: '兑换', icon: '🔄', color: '#F57C00', bg: '#FFF8E1' },
-		{ keywords: ['优惠券', '赠送余额'], label: '赠送', icon: '🎁', color: '#6A1B9A', bg: '#F3E5F5' },
+		{ keywords: ['充值'], label: '充值', icon: '充', color: '#B95730', bg: '#FDF1E8' },
+		{ keywords: ['余额支付', '购买商品', '扣款', '抵扣余额', '预占余额'], label: '消费', icon: '消', color: '#A65A4E', bg: '#F9ECEA' },
+		{ keywords: ['退款', '退还', '释放余额', '退出拼团', '解散', '冲突'], label: '退款', icon: '退', color: '#4E7754', bg: '#EAF4EC' },
+		{ keywords: ['积分兑换'], label: '兑换', icon: '兑', color: '#B07422', bg: '#FDF5E6' },
+		{ keywords: ['优惠券', '赠送余额'], label: '赠送', icon: '赠', color: '#4E7754', bg: '#EAF4EC' },
 	];
-	var DEFAULT_TYPE = { label: '其他', icon: '📝', color: '#757575', bg: '#F5F5F5' };
+	var DEFAULT_TYPE = { label: '其他', icon: '记', color: '#7A6C5F', bg: '#F2EEE8' };
 
 	export default {
 		computed: {
@@ -191,22 +191,22 @@
 
 <style lang="scss">
 page {
-	background: #F7F8FA;
+	background: #F7F5F1;
 }
 .page-wrapper {
 	min-height: 100vh;
-	padding-top: env(safe-area-inset-top);
-	padding-bottom: 40rpx;
+	padding-top: 4rpx;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
 }
 
 /* ===== 余额卡片 ===== */
 .balance-card {
-	margin: 24rpx;
-	background: linear-gradient(135deg, #667EEA, #764BA2);
-	border-radius: 32rpx;
-	padding: 48rpx 36rpx 36rpx;
+	margin: 20rpx 24rpx 28rpx;
+	background: linear-gradient(135deg, #C96B3F, #A84E27);
+	border-radius: 24rpx;
+	padding: 44rpx 36rpx 36rpx;
 	text-align: center;
-	box-shadow: 0 12rpx 40rpx rgba(102, 126, 234, 0.35);
+	box-shadow: 0 12rpx 32rpx rgba(168, 78, 39, 0.22);
 	position: relative;
 	overflow: hidden;
 }
@@ -266,11 +266,11 @@ page {
 .section-title {
 	font-size: 30rpx;
 	font-weight: bold;
-	color: #333;
+	color: #332D28;
 }
 .section-count {
 	font-size: 24rpx;
-	color: #999;
+	color: #8B8178;
 }
 
 /* ===== 记录列表 ===== */
@@ -280,10 +280,11 @@ page {
 
 .record-card {
 	background: #FFF;
-	border-radius: 24rpx;
-	padding: 28rpx 24rpx;
+	border-radius: 20rpx;
+	border: 1rpx solid #EAE3DA;
+	padding: 26rpx 24rpx;
 	margin-bottom: 16rpx;
-	box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.04);
+	box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
 }
 
 .record-main {
@@ -294,17 +295,19 @@ page {
 
 /* 图标 */
 .type-icon {
-	width: 72rpx;
-	height: 72rpx;
-	border-radius: 50%;
+	width: 68rpx;
+	height: 68rpx;
+	border-radius: 16rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	margin-top: 4rpx;
+	margin-top: 2rpx;
 }
 .type-emoji {
-	font-size: 36rpx;
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #5C4B3A;
 }
 
 /* 中间主体 */
@@ -358,8 +361,8 @@ page {
 	font-size: 34rpx;
 	font-weight: bold;
 }
-.record-amount.plus { color: #E65100; }
-.record-amount.minus { color: #C62828; }
+.record-amount.plus { color: #4E7754; }
+.record-amount.minus { color: #B95730; }
 
 /* ===== 空状态 ===== */
 .empty-state {

@@ -462,19 +462,17 @@
 
 <style lang="scss">
 page {
-	background: #FFF8F0;
+	background: #F7F5F1;
 }
 .page-wrapper {
 	min-height: 100vh;
-	padding-top: env(safe-area-inset-top);
+	padding-top: 12rpx;
 	padding-bottom: 40rpx;
 }
 
 /* ===== 顶部装饰 ===== */
 .header-deco {
-	position: relative;
-	height: 50rpx;
-	overflow: hidden;
+	display: none;
 }
 .deco-leaf {
 	position: absolute;
@@ -512,13 +510,13 @@ page {
 
 /* ===== 余额卡片 ===== */
 .balance-card {
-	margin: 0 24rpx 20rpx;
-	background: linear-gradient(135deg, #FFB74D, #FF8C42);
-	border-radius: 28rpx;
+	margin: 8rpx 24rpx 20rpx;
+	background: linear-gradient(135deg, #C96B3F, #A84E27);
+	border-radius: 24rpx;
 	padding: 36rpx 32rpx;
 	display: flex;
 	align-items: center;
-	box-shadow: 0 8rpx 32rpx rgba(255, 140, 66, 0.25);
+	box-shadow: 0 10rpx 28rpx rgba(168, 78, 39, 0.22);
 	position: relative;
 	overflow: hidden;
 
@@ -597,14 +595,14 @@ page {
 .value-amount {
 	display: flex;
 	align-items: baseline;
-	color: #E8784A;
+	color: #B95730;
 	margin-bottom: 6rpx;
 	.value-yuan {
 		font-size: 34rpx;
 		font-weight: bold;
 	}
 	.value-num {
-		font-size: 58rpx;
+		font-size: 56rpx;
 		font-weight: bold;
 	}
 }
@@ -612,26 +610,27 @@ page {
 	display: block;
 	font-size: 23rpx;
 	line-height: 1.45;
-	color: #8C7966;
+	color: #7A6C5F;
 }
 .value-side {
 	width: 188rpx;
 	padding: 18rpx 14rpx;
-	border-radius: 18rpx;
-	background: #FFF8EF;
+	border-radius: 16rpx;
+	background: #FAF6F0;
+	border: 1rpx solid #EDE3D6;
 	text-align: center;
 	box-sizing: border-box;
 }
 .side-label {
 	display: block;
 	font-size: 22rpx;
-	color: #A09080;
+	color: #8B8178;
 	margin-bottom: 8rpx;
 }
 .side-value {
 	display: block;
 	font-size: 25rpx;
-	color: #E8784A;
+	color: #B95730;
 	font-weight: bold;
 	line-height: 1.35;
 }
@@ -685,8 +684,8 @@ page {
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.amount-num { display: block; font-size: 38rpx; font-weight: bold; color: #5C4B3A; margin-bottom: 4rpx; }
-	.amount-arrival { display: block; font-size: 22rpx; color: #E8784A; font-weight: bold; margin-bottom: 10rpx; }
+	.amount-num { display: block; font-size: 38rpx; font-weight: bold; color: #332D28; margin-bottom: 4rpx; }
+	.amount-arrival { display: block; font-size: 22rpx; color: #B95730; font-weight: bold; margin-bottom: 10rpx; }
 	.amount-benefits {
 		display: flex;
 		flex-wrap: wrap;
@@ -696,38 +695,38 @@ page {
 	.benefit-chip {
 		display: inline-flex;
 		align-items: center;
-		height: 32rpx;
+		height: 34rpx;
 		padding: 0 10rpx;
-		border-radius: 999rpx;
-		background: #FFF3EA;
-		color: #E8784A;
-		font-size: 18rpx;
+		border-radius: 8rpx;
+		background: #FCEEE6;
+		color: #B95730;
+		font-size: 20rpx;
 		font-weight: bold;
 		&.soft {
-			background: #F4FAF3;
-			color: #6AA365;
+			background: #EDF5EE;
+			color: #4E7754;
 		}
 	}
 	.popular-tag {
 		position: absolute;
 		top: -1rpx;
 		right: -1rpx;
-		background: linear-gradient(135deg, #FFCC80, #FF8C42);
+		background: #C96B3F;
 		color: #FFF;
-		font-size: 16rpx;
+		font-size: 19rpx;
 		padding: 4rpx 12rpx;
-		border-radius: 0 20rpx 0 16rpx;
+		border-radius: 0 18rpx 0 14rpx;
 		font-weight: bold;
 	}
 }
 .amount-item.active {
-	border-color: #FF8C42;
-	background: #FFF8F0;
-	box-shadow: 0 4rpx 16rpx rgba(255,140,66,0.2);
-	transform: scale(1.02);
+	border-color: #C96B3F;
+	background: #FFF7F2;
+	box-shadow: 0 6rpx 16rpx rgba(201, 107, 63, 0.16);
+	transform: scale(1.01);
 }
 .amount-item.popular {
-	border-color: rgba(255, 140, 66, 0.55);
+	border-color: rgba(201, 107, 63, 0.45);
 }
 
 /* ===== 支付方式 ===== */
@@ -764,19 +763,19 @@ page {
 	}
 }
 .pay-item.disabled { opacity: 0.5; }
-.pay-item.active .pay-check { background: #FF8C42; border-color: #FF8C42; }
+.pay-item.active .pay-check { background: #C96B3F; border-color: #C96B3F; }
 
 /* ===== 使用规则 ===== */
 .rules-section {
 	margin: 0 24rpx 32rpx;
 	padding: 24rpx 28rpx;
-	background: linear-gradient(135deg, #FFF8F0, #FFF);
+	background: #FFFCF7;
 	border-radius: 20rpx;
-	border: 1rpx solid rgba(240, 230, 216, 0.6);
+	border: 1rpx solid #EAE3DA;
 	.rules-title {
 		font-size: 26rpx;
 		font-weight: bold;
-		color: #5C4B3A;
+		color: #332D28;
 		display: block;
 		margin-bottom: 12rpx;
 	}
@@ -786,58 +785,58 @@ page {
 		gap: 8rpx;
 	}
 	.rule-item {
-		font-size: 22rpx;
-		color: #A09080;
-		line-height: 1.5;
+		font-size: 23rpx;
+		color: #7A6C5F;
+		line-height: 1.55;
 	}
 }
 
 /* ===== 底部 ===== */
 .bottom-area {
-	padding: 24rpx 32rpx;
+	padding: 24rpx 28rpx;
 	position: fixed;
 	bottom: 0;
 	left: 0;
 	right: 0;
-	background: linear-gradient(to top, #FFF8F0 80%, transparent);
-	padding-top: 40rpx;
+	background: linear-gradient(to top, #F7F5F1 84%, transparent);
+	padding-top: 36rpx;
 	padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
 }
 .selected-detail {
 	background: #FFF;
 	border-radius: 20rpx;
-	padding: 20rpx 28rpx;
-	margin-bottom: 20rpx;
-	box-shadow: 0 4rpx 16rpx rgba(140,100,60,0.06);
-	border: 1rpx solid rgba(240, 230, 216, 0.6);
+	padding: 20rpx 26rpx;
+	margin-bottom: 18rpx;
+	box-shadow: 0 4rpx 16rpx rgba(51, 45, 40, 0.06);
+	border: 1rpx solid #EAE3DA;
 	.detail-row {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		padding: 8rpx 0;
-		.detail-label { font-size: 26rpx; color: #A09080; }
-		.detail-value { font-size: 28rpx; color: #5C4B3A; font-weight: bold; }
-		.detail-value.highlight { color: #FF8C42; }
+		.detail-label { font-size: 25rpx; color: #8B8178; }
+		.detail-value { font-size: 27rpx; color: #332D28; font-weight: bold; }
+		.detail-value.highlight { color: #B95730; }
 	}
 	.selected-tip {
 		display: block;
 		margin-top: 12rpx;
 		padding-top: 14rpx;
-		border-top: 1rpx dashed #F0E6D8;
+		border-top: 1rpx dashed #EAE3DA;
 		font-size: 23rpx;
 		line-height: 1.45;
-		color: #8C7966;
+		color: #7A6C5F;
 	}
 }
 .submit-btn {
-	background: linear-gradient(135deg, #FFCC80, #FF8C42);
-	border-radius: 50rpx;
-	padding: 28rpx;
+	background: #C96B3F;
+	border-radius: 16rpx;
+	padding: 26rpx;
 	text-align: center;
-	box-shadow: 0 8rpx 32rpx rgba(255,140,66,0.35);
+	box-shadow: 0 8rpx 24rpx rgba(201, 107, 63, 0.25);
 	transition: transform 0.1s;
 	&:active { transform: scale(0.98); }
-	.btn-text { color: #FFF; font-size: 32rpx; font-weight: bold; }
+	.btn-text { color: #FFF; font-size: 30rpx; font-weight: bold; }
 }
 .submit-btn.disabled {
 	opacity: 0.72;
@@ -845,8 +844,8 @@ page {
 .terms {
 	text-align: center;
 	font-size: 22rpx;
-	color: #A09080;
+	color: #8B8178;
 	margin-top: 16rpx;
-	.terms-link { color: #FF8C42; }
+	.terms-link { color: #B95730; }
 }
 </style>

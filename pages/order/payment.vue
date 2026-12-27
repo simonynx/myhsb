@@ -10,12 +10,33 @@
         </view>
 
         <block v-else-if="order">
+            <!-- 下单进度条（常规预约/门票/商品订单） -->
+            <view class="step-strip" v-if="showCheckoutSteps">
+                <view class="step-node done">
+                    <text class="step-badge">✓</text>
+                    <text class="step-label">{{ checkoutFirstStepLabel }}</text>
+                </view>
+                <view class="step-line done"></view>
+                <view class="step-node done">
+                    <text class="step-badge">✓</text>
+                    <text class="step-label">确认账单</text>
+                </view>
+                <view class="step-line done"></view>
+                <view class="step-node active">
+                    <text class="step-badge">3</text>
+                    <text class="step-label">完成支付</text>
+                </view>
+            </view>
+
             <!-- 金额卡片 -->
             <view class="amount-card" v-if="order">
                 <view class="amount-label">订单合计</view>
                 <view class="amount-price">
                     <text class="yuan">¥</text>
                     <text class="price">{{ orderTotalAmountText }}</text>
+                </view>
+                <view class="countdown-pill" v-if="countdownText">
+                    <text>请在 {{ countdownText }} 内完成支付</text>
                 </view>
                 <view class="order-no">订单号 {{ order.order_number }}</view>
                 <view class="order-info" v-if="order.order_type === 4">
@@ -338,6 +359,17 @@ export default {
 
         isZeroOrder() {
             return !!this.order && this.orderTotalAmount === 0 && !this.isRechargeOrder;
+        },
+
+        showCheckoutSteps() {
+            if (!this.order) return false;
+            return [1, 3, 6].indexOf(Number(this.order.order_type)) !== -1;
+        },
+
+        checkoutFirstStepLabel() {
+            if (this.order && Number(this.order.order_type) === 1) return '选时段';
+            if (this.order && Number(this.order.order_type) === 6) return '选门票';
+            return '选商品';
         },
 
         balanceDeductAmount() {
@@ -1348,14 +1380,63 @@ page {
     }
 }
 
+.step-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20rpx 36rpx 4rpx;
+}
+
+.step-node {
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+    .step-badge {
+        width: 34rpx;
+        height: 34rpx;
+        border-radius: 50%;
+        background: #E5DED5;
+        color: #8B8178;
+        font-size: 20rpx;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .step-label {
+        font-size: 22rpx;
+        color: #8B8178;
+        font-weight: 500;
+    }
+    &.done {
+        .step-badge { background: $sage; color: #FFF; }
+        .step-label { color: $sage; font-weight: 600; }
+    }
+    &.active {
+        .step-badge { background: $primary; color: #FFF; }
+        .step-label { color: $dark; font-weight: 700; }
+    }
+}
+
+.step-line {
+    width: 44rpx;
+    height: 2rpx;
+    margin: 0 12rpx;
+    background: #DDD5CB;
+    &.done { background: $sage; }
+}
+
 .amount-card {
-    background: #fff;
-    padding: 48rpx 36rpx 40rpx;
+    margin: 16rpx 22rpx 0;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF6 100%);
+    border-radius: 22rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 6rpx 18rpx rgba(51, 45, 40, 0.05);
+    padding: 40rpx 32rpx 34rpx;
     text-align: center;
-    border-bottom: 1rpx solid $light-gray;
 
     .amount-label {
-        font-size: 26rpx;
+        font-size: 25rpx;
         color: $gray;
         margin-bottom: 12rpx;
     }
@@ -1364,7 +1445,7 @@ page {
         display: flex;
         align-items: baseline;
         justify-content: center;
-        margin-bottom: 14rpx;
+        margin-bottom: 16rpx;
 
         .yuan {
             font-size: 36rpx;
@@ -1381,8 +1462,22 @@ page {
         }
     }
 
+    .countdown-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8rpx 20rpx;
+        margin-bottom: 14rpx;
+        border-radius: 999rpx;
+        background: #FFF2E8;
+        border: 1rpx solid #F2D3BC;
+        font-size: 22rpx;
+        font-weight: 600;
+        color: #B95730;
+    }
+
     .order-no {
-        font-size: 23rpx;
+        font-size: 22rpx;
         color: $gray;
     }
 
@@ -1410,10 +1505,11 @@ page {
 }
 
 .order-detail-section {
-    margin: 20rpx;
+    margin: 18rpx 22rpx 0;
     background: #fff;
-    border-radius: 16rpx;
-    border: 1rpx solid #E8E3DD;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .section-title {
@@ -1452,10 +1548,11 @@ page {
 }
 
 .coupon-section {
-    margin: 20rpx;
+    margin: 18rpx 22rpx 0;
     background: #fff;
-    border-radius: 16rpx;
-    border: 1rpx solid #E8E3DD;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .section-title {
@@ -1594,10 +1691,11 @@ page {
 }
 
 .points-section {
-    margin: 20rpx;
+    margin: 18rpx 22rpx 0;
     background: #fff;
-    border-radius: 16rpx;
-    border: 1rpx solid #E8E3DD;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .points-heading {
@@ -1685,12 +1783,12 @@ page {
     }
 
     .points-button {
-        background: #FF9F1A;
+        background: $primary;
         color: #fff;
 
         &.secondary {
-            background: #FFF3D9;
-            color: #A65F00;
+            background: #FFF2E8;
+            color: #B95730;
         }
     }
 
@@ -1712,10 +1810,11 @@ page {
 }
 
 .pay-section {
-    margin: 20rpx;
+    margin: 18rpx 22rpx 0;
     background: #fff;
-    border-radius: 16rpx;
-    border: 1rpx solid #E8E3DD;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE3DA;
+    box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04);
     padding: 28rpx;
 
     .section-title {

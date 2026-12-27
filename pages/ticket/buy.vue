@@ -186,7 +186,7 @@
               <text class="points-balance">当前 {{ safeUserInfo.points }} 积分，最多抵 ¥{{ maxPointsConvertMoney }}</text>
             </view>
             <switch
-              color="#FFCC33"
+              color="#4E7754"
               :checked="usePoints"
               @change="togglePoints"
               :disabled="!canUsePoints"
@@ -203,8 +203,8 @@
                 :min="pointsMinUse"
                 :max="maxUsablePoints"
                 :step="pointsStep"
-                activeColor="#FFCC33"
-                backgroundColor="#E0E0E0"
+                activeColor="#C96B3F"
+                backgroundColor="#E2DCD4"
                 block-size="18"
                 @change="onPointsChange"
               />
@@ -409,7 +409,7 @@
             :class="selectedSubscription && selectedSubscription.object_id === sub.object_id ? 'selected' : ''"
             @click="selectSubscription(sub)"
           >
-            <view class="coupon-left" style="background: linear-gradient(135deg, #FF8C42, #E8784A); border-right-color: rgba(255,255,255,0.25);">
+            <view class="coupon-left" style="background: #C96B3F; border-right-color: rgba(255,255,255,0.25);">
               <view class="coupon-price-wrap">
                 <text class="coupon-price" style="color: #ffffff !important;">{{ sub.remaining_limit }}</text>
                 <text class="coupon-unit" style="color: #ffffff !important; margin-left: 2px;">次</text>
@@ -418,10 +418,10 @@
             </view>
             <view class="coupon-right">
               <view class="coupon-name">{{ sub.card_template.name }}</view>
-              <view class="coupon-expire" style="font-size: 20rpx; color: #999; margin-top: 4rpx;">适用: 大厅入场券抵扣</view>
-              <view class="coupon-expire" style="font-size: 20rpx; color: #666;">{{ sub.order_limit_text }}</view>
-              <view class="coupon-expire" style="font-size: 20rpx; color: #E8784A;">{{ sub.usage_text }}</view>
-              <view class="coupon-expire" style="font-size: 20rpx; color: #999;">有效期至 {{ sub.formatted_expire }}</view>
+              <view class="coupon-expire" style="font-size: 20rpx; color: #8B8178; margin-top: 4rpx;">适用: 大厅入场券抵扣</view>
+              <view class="coupon-expire" style="font-size: 20rpx; color: #5C534A;">{{ sub.order_limit_text }}</view>
+              <view class="coupon-expire" style="font-size: 20rpx; color: #C96B3F;">{{ sub.usage_text }}</view>
+              <view class="coupon-expire" style="font-size: 20rpx; color: #8B8178;">有效期至 {{ sub.formatted_expire }}</view>
               <view class="coupon-check" v-if="selectedSubscription && selectedSubscription.object_id === sub.object_id">✓</view>
             </view>
           </view>
@@ -1548,19 +1548,21 @@ page {
       }
     }
     .balance-row {
-      background: #F8F8F8;
-      border-radius: 10rpx;
-      padding: 12rpx 16rpx;
+      background: #FAF8F5;
+      border-radius: 12rpx;
+      padding: 14rpx 16rpx;
       .balance-status {
-        font-size: 28rpx;
-        &.enough { color: #52C41A; }
+        font-size: 26rpx;
+        font-weight: 600;
+        &.enough { color: #4E7754; }
         &.short { color: $primary; }
       }
     }
     // 积分抵扣
     .points-row {
-      background: #FFFBF0;
-      border-radius: 10rpx;
+      background: #FAF6F0;
+      border: 1rpx solid #EFE4D6;
+      border-radius: 12rpx;
       padding: 16rpx;
       flex-direction: column;
       align-items: stretch;

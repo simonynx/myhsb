@@ -20,7 +20,7 @@
 
 			<!-- 时段标签 -->
 			<view class="time-header">
-				<text class="time-hint">点击时段可多选，确认后进入下单</text>
+				<text class="time-hint">点击选择连续时段（可多选，再点可取消）</text>
 			</view>
 
 			<!-- 时间选项 -->
@@ -33,8 +33,9 @@
 							:class="item.className"
 							@click="handleSelect(item.index,item.source)"
 						>
+							<text class="cell-offpeak-tag" v-if="item.isOffpeak && !item.isActive">闲时</text>
 							<text class="cell-time">{{item.begin}}~{{item.end}}</text>
-							<text class="cell-status">{{item.disable ? disableText : (item.isActive ? '已选' : '可约')}}</text>
+							<text class="cell-status">{{item.statusLabel}}</text>
 							<view class="cell-check" v-if="item.isActive">
 								<text>✓</text>
 							</view>
@@ -96,13 +97,14 @@
 			disableText: { type: String, default: "已约满" },
 			undisableText: { type: String, default: "可预约" },
 			timeInterval: { type: Number, default: 1 },
-			selectedTabColor: { type: String, default: "#FF6432" },
-			selectedItemColor: { type: String, default: "#FF6432" },
+			selectedTabColor: { type: String, default: "#C96B3F" },
+			selectedItemColor: { type: String, default: "#C96B3F" },
 			selectedDate: { type: String, default: "" },
 			beginTime: { type: String, default: "09:00:00" },
 			endTime: { type: String, default: "22:00:00" },
 			appointTime: { type: Array, default: () => [] },
-			disableTimeSlot: { type: Array, default: () => [] }
+			disableTimeSlot: { type: Array, default: () => [] },
+			offpeakHours: { type: Array, default: () => [] }
 		},
 		watch: {
 			appointTime: { handler() { this.initOnload(); } },
@@ -141,10 +143,23 @@
 				}));
 			},
 			timeViews() {
-				return this.timeArr.map((item, index) => Object.assign({}, item, {
-					source: item,
-					className: (item.disable ? 'disable ' : '') + ((this.isQuantum || this.isMultiple ? item.isActive : index === this.timeActive) ? 'active selected' : ''),
-				}));
+				const offpeakList = Array.isArray(this.offpeakHours) ? this.offpeakHours : [];
+				return this.timeArr.map((item, index) => {
+					const hourNum = parseInt(String(item.begin || item.time || '').split(':')[0], 10);
+					const isOffpeak = !item.disable && isFinite(hourNum) && offpeakList.indexOf(hourNum) !== -1;
+					const isSelected = this.isQuantum || this.isMultiple ? item.isActive : index === this.timeActive;
+					let className = '';
+					if (item.disable) className += 'disable ';
+					if (isOffpeak) className += 'offpeak ';
+					if (isSelected) className += 'active selected';
+					const statusLabel = item.disable ? this.disableText : (isSelected ? '已选' : (isOffpeak ? '特惠可约' : '可约'));
+					return Object.assign({}, item, {
+						source: item,
+						isOffpeak,
+						statusLabel,
+						className: className.trim(),
+					});
+				});
 			},
 			timeRows() {
 				const items = this.timeViews;
@@ -401,14 +416,14 @@
 </script>
 
 <style lang="scss" scoped>
-$primary: #FF6432;
-$green: #34C759;
-$gold: #FFB933;
-$red: #FF3B30;
-$gray: #999;
-$dark: #333;
-$light: #F5F6F7;
-$border: #EEEEEE;
+$primary: #C96B3F;
+$green: #4E7754;
+$gold: #D99028;
+$red: #B5534F;
+$gray: #8B8178;
+$dark: #332D28;
+$light: #F7F5F1;
+$border: #EAE3DA;
 
 /* page selector removed - not allowed in component wxss */
 
@@ -444,9 +459,10 @@ $border: #EEEEEE;
 	text-align: center;
 	width: 88rpx;
 	height: 120rpx;
-	border-radius: 20rpx;
+	border-radius: 18rpx;
 	margin: 0 8rpx;
-	background: #F5F6F7;
+	background: #F7F5F1;
+	border: 1rpx solid #EDE6DC;
 	position: relative;
 	transition: all 0.2s;
 	padding-top: 22rpx;
@@ -454,6 +470,7 @@ $border: #EEEEEE;
 
 	&.active {
 		background: $primary;
+		border-color: $primary;
 		.pill-week, .pill-date { color: #fff; }
 		.pill-dot { background: #fff; }
 	}
@@ -472,7 +489,7 @@ $border: #EEEEEE;
 
 	.pill-date {
 		display: block;
-		font-size: 36rpx;
+		font-size: 34rpx;
 		font-weight: bold;
 		color: $dark;
 		line-height: 1.2;
@@ -484,13 +501,15 @@ $border: #EEEEEE;
 		border-radius: 50%;
 		background: $primary;
 		position: absolute;
-		bottom: 14rpx;
+		left: 50%;
+		transform: translateX(-50%);
+		bottom: 12rpx;
 	}
 }
 
 // 时段提示
 .time-header {
-	padding: 16rpx 30rpx 8rpx;
+	padding: 14rpx 28rpx 8rpx;
 	.time-hint {
 		font-size: 22rpx;
 		color: $gray;
@@ -499,7 +518,7 @@ $border: #EEEEEE;
 
 // 时间网格
 .time-grid {
-	padding: 4rpx 12rpx 12rpx;
+	padding: 4rpx 16rpx 12rpx;
 	box-sizing: border-box;
 }
 
@@ -527,11 +546,24 @@ $border: #EEEEEE;
 	align-items: center;
 	justify-content: center;
 	padding: 20rpx 8rpx;
-	background: #FAFAFA;
-	border: 2rpx solid transparent;
+	background: #FAF8F5;
+	border: 2rpx solid #EDE6DC;
 	position: relative;
 	transition: all 0.2s;
 	min-height: 126rpx;
+
+	.cell-offpeak-tag {
+		position: absolute;
+		top: 0;
+		left: 0;
+		padding: 2rpx 10rpx;
+		border-radius: 14rpx 0 10rpx 0;
+		background: #F6DFC7;
+		color: #A24A22;
+		font-size: 18rpx;
+		font-weight: 700;
+		line-height: 1.35;
+	}
 
 	.cell-time {
 		font-size: 26rpx;
@@ -549,23 +581,29 @@ $border: #EEEEEE;
 		color: $gray;
 	}
 
+	&.offpeak {
+		background: #FFF9F2;
+		border-color: #EED5BE;
+		.cell-status { color: #B95730; font-weight: 600; }
+	}
+
 	// 已约满
 	&.disable {
-		background: #F2F2F2;
-		border-color: #E0E0E0;
+		background: #F3F1EE;
+		border-color: #E7E2DC;
 		opacity: 0.65;
 		.cell-time {
-			color: #AAA;
+			color: #ABA29A;
 		}
-		.cell-status { color: #BBB; }
+		.cell-status { color: #B7AFA7; }
 	}
 
 	// 选中态（多选/量子）
 	&.active, &.selected {
-		background: #FFF0EB;
+		background: #FFF2EB;
 		border-color: $primary;
 		.cell-time { color: $primary; }
-		.cell-status { color: $primary; }
+		.cell-status { color: $primary; font-weight: 600; }
 	}
 
 	// 单选激活
@@ -580,12 +618,12 @@ $border: #EEEEEE;
 		position: absolute;
 		top: 8rpx;
 		right: 8rpx;
-		width: 32rpx;
-		height: 32rpx;
+		width: 30rpx;
+		height: 30rpx;
 		border-radius: 50%;
 		background: $primary;
 		color: #fff;
-		font-size: 20rpx;
+		font-size: 19rpx;
 		display: flex;
 		align-items: center;
 		justify-content: center;

@@ -53,23 +53,23 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.booking-price { margin: 0 24rpx 20rpx; padding: 24rpx; border: 1rpx solid #EFDED0; border-radius: 20rpx; background: #FFF9F2; color: #463C34; }
+.booking-price { margin: 8rpx 24rpx 20rpx; padding: 24rpx; border: 1rpx solid #EBDCCE; border-radius: 20rpx; background: #FAF6F0; color: #332D28; }
 .rate-heading, .rate-total-row, .rate-summary, .rate-row { display: flex; justify-content: space-between; align-items: center; gap: 14rpx; }
 .rate-heading { margin-bottom: 14rpx; }
-.rate-title { font-size: 26rpx; font-weight: 700; }
-.rate-date { font-size: 22rpx; color: #77695D; }
-.rate-row { padding: 12rpx 0; border-top: 1rpx solid #EFDED0; font-size: 24rpx; flex-wrap: wrap; }
-.rate-row-promo .rate-amount { color: #BA4B23; }
-.rate-amount { margin-left: 8rpx; font-weight: 700; white-space: nowrap; }
-.rate-note { display: block; margin-top: 10rpx; font-size: 22rpx; line-height: 1.6; color: #71645A; }
-.rate-selection { font-size: 24rpx; }
-.rate-total { display: flex; align-items: baseline; gap: 12rpx; font-size: 40rpx; font-weight: 800; color: #BD4F28; margin-top: 8rpx; }
-.rate-total-label { font-size: 24rpx; font-weight: 500; color: #57483C; }
-.rate-saving { font-size: 22rpx; color: #AC4924; padding: 8rpx 14rpx; background: #FCE9D9; border-radius: 999rpx; }
+.rate-title { font-size: 26rpx; font-weight: 700; color: #332D28; }
+.rate-date { font-size: 22rpx; color: #8B8178; }
+.rate-row { padding: 12rpx 0; border-top: 1rpx solid #EDE3D6; font-size: 24rpx; flex-wrap: wrap; color: #5C534A; }
+.rate-row-promo .rate-amount { color: #B95730; }
+.rate-amount { margin-left: 8rpx; font-weight: 700; white-space: nowrap; color: #332D28; }
+.rate-note { display: block; margin-top: 10rpx; font-size: 22rpx; line-height: 1.6; color: #7A6C5F; }
+.rate-selection { font-size: 24rpx; color: #5C534A; font-weight: 600; }
+.rate-total { display: flex; align-items: baseline; gap: 12rpx; font-size: 40rpx; font-weight: 800; color: #C96B3F; margin-top: 8rpx; }
+.rate-total-label { font-size: 24rpx; font-weight: 500; color: #5C534A; }
+.rate-saving { font-size: 22rpx; font-weight: 700; color: #4E7754; padding: 8rpx 14rpx; background: #EAF4EC; border-radius: 999rpx; }
 .rate-total-row, .rate-summary { flex-wrap: wrap; }
-.rate-toggle { padding: 18rpx 0 12rpx 16rpx; color: #9C512F; font-size: 24rpx; flex-shrink: 0; }
+.rate-toggle { padding: 14rpx 0 8rpx 16rpx; color: #B95730; font-size: 24rpx; font-weight: 600; flex-shrink: 0; }
 .rate-details { margin-top: 6rpx; }
 .rate-time, .rate-formula { display: block; }
-.rate-formula { margin-top: 4rpx; font-size: 22rpx; color: #71645A; }
-.rate-warning { display: block; font-size: 24rpx; color: #AB4B30; line-height: 1.6; }
+.rate-formula { margin-top: 4rpx; font-size: 22rpx; color: #7A6C5F; }
+.rate-warning { display: block; font-size: 24rpx; color: #B5534F; line-height: 1.6; }
 </style>

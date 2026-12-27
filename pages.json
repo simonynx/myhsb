@@ -25,8 +25,8 @@
 			"path": "pages/tabBar/appoint/appoint",
 			"style": {
 				"navigationBarTitleText": "",
-				"navigationBarBackgroundColor": "#E8784A",
-				"navigationBarTextStyle": "white",
+				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarTextStyle": "black",
 				"navigationStyle": "custom"
 			}
 		},
@@ -106,8 +106,8 @@
 			"path": "pages/user/user",
 			"style": {
 				"navigationBarTitleText": "",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white",
+				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarTextStyle": "black",
 				"navigationStyle": "custom"
 			}
 		},
@@ -115,8 +115,8 @@
 			"path": "pages/user/deposit/deposit",
 			"style": {
 				"navigationBarTitleText": "充值中心",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
@@ -147,8 +147,8 @@
 			"path": "pages/about/about",
 			"style": {
 				"navigationBarTitleText": "关于",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
@@ -178,24 +178,24 @@
 		{
 			"path": "pages/my/coupons/coupons",
 			"style": {
-				"navigationBarTitleText": "",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarTitleText": "我的优惠券",
+				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
 			"path": "pages/user/balance/balance",
 			"style": {
 				"navigationBarTitleText": "余额明细",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
 			"path": "pages/group/group",
 			"style": {
 				"navigationBarTitleText": "组局广场",
-				"navigationBarBackgroundColor": "#FF8C42",
+				"navigationBarBackgroundColor": "#355C43",
 				"navigationBarTextStyle": "white",
 				"enablePullDownRefresh": true,
 				"navigationStyle": "custom"
@@ -205,16 +205,16 @@
 			"path": "pages/group/detail",
 			"style": {
 				"navigationBarTitleText": "组局详情",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
 			"path": "pages/group/my",
 			"style": {
 				"navigationBarTitleText": "我的组局",
-				"navigationBarBackgroundColor": "#FF8C42",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{
@@ -238,8 +238,8 @@
 			"path": "pages/ticket/upgrade",
 			"style": {
 				"navigationBarTitleText": "拼豆升级",
-				"navigationBarBackgroundColor": "#2A9D8F",
-				"navigationBarTextStyle": "white"
+				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarTextStyle": "black"
 			}
 		},
 		{

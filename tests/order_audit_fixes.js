@@ -516,13 +516,76 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     assert(sharedLogs.navigates[0].url.includes('begin_time=22:00&end_time=24:00&duration=2'), rel + ': wrong URL ' + sharedLogs.navigates[0].url);
   }
 
-  // 13. Config checks
+  // 13. UI & Booking funnel enhancements: status bars, offpeak picker badges, appoint filter/promo pin, guest product preview, checkout steps
   const pagesJson = JSON.parse(fs.readFileSync(path.join(root, 'pages.json'), 'utf8'));
   for (const p of pagesJson.pages) {
     assert(fs.existsSync(path.join(root, p.path + '.vue')), 'registered page missing: ' + p.path);
   }
+  const pageStyle = rel => pagesJson.pages.find(x => x.path === rel).style;
+  assert.strictEqual(pageStyle('pages/tabBar/appoint/appoint').navigationBarTextStyle, 'black', 'appoint white header must use black status bar text');
+  assert.strictEqual(pageStyle('pages/user/user').navigationBarTextStyle, 'black', 'user white header must use black status bar text');
+  assert.strictEqual(pageStyle('pages/group/group').navigationBarBackgroundColor, '#355C43', 'group nav bg must match dark green header');
   const manifestRaw = fs.readFileSync(path.join(root, 'manifest.json'), 'utf8');
   assert(!manifestRaw.includes('演示定位能力'), 'manifest.json must not retain demo permission description');
+
+  // pretty-times offpeakHours badge rendering
+  const prettyComp = loadModule('components/pretty-times/pretty-times.vue', {
+    initData: () => [], initTime: () => [], currentTime: () => ({ date: '2026-12-28', time: '09:00:00' }),
+  });
+  const ptVm = makeVm(prettyComp, {
+    isQuantum: true, isMultiple: true, isSection: false, disableText: '已约满',
+    offpeakHours: [14, 15],
+    timeArr: [
+      { begin: '14:00', end: '15:00', disable: false, isActive: false },
+      { begin: '18:00', end: '19:00', disable: false, isActive: false },
+      { begin: '15:00', end: '16:00', disable: true, isActive: false },
+    ],
+  });
+  assert.strictEqual(ptVm.timeViews[0].isOffpeak, true);
+  assert.strictEqual(ptVm.timeViews[0].statusLabel, '特惠可约');
+  assert.strictEqual(ptVm.timeViews[1].isOffpeak, false);
+  assert.strictEqual(ptVm.timeViews[1].statusLabel, '可约');
+  assert.strictEqual(ptVm.timeViews[2].isOffpeak, false, 'disabled offpeak slot must not show offpeak promo');
+
+  // appoint.vue filter tabs + preferredRoomId promo pin
+  const appointComp = loadModule('pages/tabBar/appoint/appoint.vue', {
+    uni: uniMock, AUTH: {}, OFFPEAK, times: {}, BookingPrice: {},
+    mapState: () => ({}), mapActions: () => ({}),
+  });
+  const apVm = makeVm(appointComp, {
+    preferredRoomId: 'r2',
+    roomList: [
+      { object_id: 'r1', name: '一房', isFullyBooked: true, offpeakDayText: false },
+      { object_id: 'r2', name: '二房', isFullyBooked: false, offpeakDayText: true },
+      { object_id: 'r3', name: '三房', isFullyBooked: false, offpeakDayText: false },
+    ],
+  });
+  assert.strictEqual(apVm.visibleRoomList[0].object_id, 'r2', 'preferredRoomId must pin promo room first');
+  assert.strictEqual(apVm.visibleRoomList[0].isPreferredPromo, true);
+  apVm.roomFilter = 'available';
+  assert.strictEqual(apVm.visibleRoomList.length, 2);
+  apVm.roomFilter = 'offpeak';
+  assert.strictEqual(apVm.visibleRoomList.length, 1);
+
+  // product.vue allows guest time preview without blocking login modal
+  resetLogs();
+  const prodComp = loadModule('pages/product/product.vue', {
+    uni: uniMock,
+    AUTH: { getRoomAppointments: () => Promise.resolve({ data: { time_list: {} } }) },
+    OFFPEAK, ROOM_DESC: {}, times: {}, BookingPrice: {},
+    mapState: () => ({}), mapActions: () => ({}),
+  });
+  const prVm = makeVm(prodComp, { hasLogin: false, room: sampleRoom, currentSelectDate: '2026-12-28', $refs: {} });
+  prVm.goToAppoint();
+  assert.strictEqual(prVm.specClass, 'show', 'guest can preview time slots and pricing in product detail');
+  assert.strictEqual(sharedLogs.modals.length, 0);
+
+  // createOrder & payment step progress indicators
+  assert.strictEqual(cvm.decPeopleBtnClass, 'stepper-btn');
+  cvm.numOfPeople = 1;
+  assert.strictEqual(cvm.decPeopleBtnClass, 'stepper-btn disabled');
+  assert.strictEqual(zeroVm.showCheckoutSteps, true);
+  assert.strictEqual(zeroVm.checkoutFirstStepLabel, '选时段');
 
   console.log('order_audit_fixes: ALL P0/P1/P2 audit regression checks passed');
 })().catch(err => {
