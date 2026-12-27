@@ -76,12 +76,12 @@
 			</view>
 			<view class="service-grid rights-grid">
 				<view class="service-item" @tap="goCardPack">
-					<text class="service-mark orange">卡</text>
+					<text class="service-mark orange">💳</text>
 					<text class="service-name">我的卡包</text>
 					<text class="rights-hint">剩余额度与有效期</text>
 				</view>
 				<view class="service-item" @tap="goCouponCenter">
-					<text class="service-mark green">券</text>
+					<text class="service-mark green">🎟️</text>
 					<text class="service-name">我的优惠券</text>
 					<text class="rights-hint">已领优惠，下单时使用</text>
 				</view>
@@ -99,21 +99,21 @@
 			</view>
 			<view class="order-grid">
 				<view class="order-entry pay" @tap="goOrderList(1)">
-					<view class="order-entry-mark">付</view>
+					<view class="order-entry-mark">💸</view>
 					<text class="order-entry-label">待付款</text>
 					<text class="order-entry-count" v-if="orderCounts.waitPay > 0">{{ orderCounts.waitPay > 99 ? '99+' : orderCounts.waitPay }}</text>
 				</view>
 				<view class="order-entry use" @tap="goOrderList(2)">
-					<view class="order-entry-mark">用</view>
+					<view class="order-entry-mark">🎮</view>
 					<text class="order-entry-label">待使用</text>
 					<text class="order-entry-count" v-if="orderCounts.waitUse > 0">{{ orderCounts.waitUse > 99 ? '99+' : orderCounts.waitUse }}</text>
 				</view>
 				<view class="order-entry" @tap="goOrderList(0)">
-					<view class="order-entry-mark">单</view>
+					<view class="order-entry-mark">📋</view>
 					<text class="order-entry-label">全部</text>
 				</view>
 				<view class="order-entry" @tap="goOrderList(3)">
-					<view class="order-entry-mark">成</view>
+					<view class="order-entry-mark">✅</view>
 					<text class="order-entry-label">已完成</text>
 				</view>
 			</view>
@@ -214,28 +214,28 @@
 			</view>
 			<view class="service-grid">
 				<view class="service-item" @tap="goTicketList">
-					<text class="service-mark green">票</text>
+					<text class="service-mark green">🎫</text>
 					<text class="service-name">我的门票</text>
 				</view>
 				<view class="service-item" @tap="goGroup">
-					<text class="service-mark orange">组</text>
+					<text class="service-mark orange">🎮</text>
 					<text class="service-name">我的组局</text>
 				</view>
 				<view class="service-item" @tap="goDeposit">
-					<text class="service-mark blue">充</text>
+					<text class="service-mark blue">💰</text>
 					<text class="service-name">充值余额</text>
 				</view>
 				<view class="service-item" @tap="goSubscriptionMall">
-					<text class="service-mark orange">省</text>
-					<text class="service-name">逛商城</text>
+					<text class="service-mark orange">🎁</text>
+					<text class="service-name">逛福利社</text>
 				</view>
 				<view class="service-item" @tap="goReviews">
-					<text class="service-mark green">评</text>
+					<text class="service-mark green">⭐</text>
 					<text class="service-name">我的评价</text>
 				</view>
 				<view class="service-item" @tap="goDeviceHelp">
-					<text class="service-mark blue">帮</text>
-					<text class="service-name">包厢帮助</text>
+					<text class="service-mark blue">🕹️</text>
+					<text class="service-name">主机帮助</text>
 				</view>
 			</view>
 		</view>
@@ -243,7 +243,7 @@
 		<!-- 邀请奖励降为次要入口 -->
 		<view class="surface-section invite-section" v-if="hasLogin">
 			<view class="invite-main">
-				<text class="invite-mark">礼</text>
+				<text class="invite-mark">🎉</text>
 				<view class="invite-copy">
 					<text class="invite-title">邀请有礼</text>
 					<text class="invite-desc">好友注册成功，双方都有奖励</text>
@@ -1213,9 +1213,9 @@ page {
 	100% { transform: rotate(0deg) scale(1); }
 }
 
-/* ===== 个人中心轻游戏化重构 ===== */
+/* ===== 个人中心 · 基地冒险者通行证风格 ===== */
 page {
-	background: #F7F5F1;
+	background: #F8F6F2;
 }
 
 .page-wrapper {
@@ -1224,19 +1224,23 @@ page {
 
 .custom-nav {
 	background: #FFFFFF;
-	border-bottom: 1rpx solid #EAE5DF;
+	border-bottom: 1rpx solid #EAE4DB;
 	box-shadow: none;
 }
 
 .nav-title {
-	color: #332D28;
+	color: #221F1D;
 	font-size: 32rpx;
+	font-weight: 800;
 }
 
 .profile-panel {
-	background: #4E7754;
-	padding: 30rpx 24rpx 24rpx;
-	margin-bottom: 16rpx;
+	margin: 18rpx 24rpx 20rpx;
+	border-radius: 24rpx;
+	background: linear-gradient(135deg, #272321 0%, #3A322D 100%);
+	border: 2rpx solid #221F1D;
+	box-shadow: 0 8rpx 0 rgba(34, 31, 29, 0.14);
+	padding: 30rpx 26rpx 24rpx;
 }
 
 .profile-panel .profile-top {
@@ -1250,16 +1254,17 @@ page {
 .profile-panel .avatar-wrap .avatar {
 	width: 96rpx;
 	height: 96rpx;
-	border-color: rgba(255, 255, 255, 0.88);
+	border-color: rgba(255, 255, 255, 0.9);
 }
 
 .profile-panel .avatar-wrap .avatar-badge {
-	border-color: #4E7754;
+	border-color: #272321;
 }
 
 .profile-panel .profile-info .nickname {
 	color: #FFFFFF;
 	font-size: 34rpx;
+	font-weight: 800;
 	max-width: 300rpx;
 	white-space: nowrap;
 	overflow: hidden;
@@ -1267,14 +1272,14 @@ page {
 }
 
 .profile-panel .profile-info .member-no {
-	color: rgba(255, 255, 255, 0.76);
+	color: rgba(255, 255, 255, 0.78);
 	background: rgba(255, 255, 255, 0.12);
 	margin-left: 0;
 }
 
 .profile-panel .edit-btn {
 	background: rgba(255, 255, 255, 0.14);
-	border-radius: 10rpx;
+	border-radius: 12rpx;
 }
 
 .profile-panel .edit-btn text {
@@ -1282,12 +1287,13 @@ page {
 }
 
 .profile-panel .guest-tip {
-	color: rgba(255, 255, 255, 0.72);
+	color: rgba(255, 255, 255, 0.76);
 }
 
 .profile-panel .login-btn {
-	background: #C96B3F;
-	border-radius: 10rpx;
+	background: #E05A36;
+	border: 2rpx solid #FFF;
+	border-radius: 14rpx;
 	box-shadow: none;
 }
 
@@ -1359,13 +1365,12 @@ page {
 }
 
 .surface-section {
-	margin: 0 0 16rpx;
+	margin: 0 24rpx 18rpx;
 	padding: 26rpx 24rpx;
 	background: #FFFFFF;
-	border-top: 1rpx solid #ECE7E1;
-	border-bottom: 1rpx solid #ECE7E1;
-	border-radius: 0;
-	box-shadow: none;
+	border: 2rpx solid #EAE4DB;
+	border-radius: 22rpx;
+	box-shadow: 0 4rpx 14rpx rgba(34, 31, 29, 0.04);
 }
 
 .section-head {
@@ -1537,16 +1542,17 @@ page {
 
 .checkin-button {
 	flex-shrink: 0;
-	min-width: 118rpx;
-	height: 58rpx;
-	padding: 0 16rpx;
-	border-radius: 10rpx;
+	min-width: 122rpx;
+	height: 60rpx;
+	padding: 0 18rpx;
+	border-radius: 12rpx;
 	box-sizing: border-box;
-	background: #C96B3F;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
 	color: #FFFFFF;
 	font-size: 22rpx;
 	font-weight: 700;
-	line-height: 58rpx;
+	line-height: 56rpx;
 	text-align: center;
 }
 

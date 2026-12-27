@@ -16,7 +16,7 @@
 			"path": "pages/index/index",
 			"style": {
 				"navigationBarTitleText": "",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black",
 				"navigationStyle": "custom"
 			}
@@ -66,7 +66,7 @@
 			"path": "pages/voucher/voucher",
 			"style": {
 				"navigationBarTitleText": "",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -74,7 +74,7 @@
 			"path": "pages/voucher/claim",
 			"style": {
 				"navigationBarTitleText": "领券中心",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -82,7 +82,7 @@
 			"path": "pages/voucher/points",
 			"style": {
 				"navigationBarTitleText": "积分福利",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -90,7 +90,7 @@
 			"path": "pages/voucher/supply",
 			"style": {
 				"navigationBarTitleText": "到店补给",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -115,7 +115,7 @@
 			"path": "pages/user/deposit/deposit",
 			"style": {
 				"navigationBarTitleText": "充值中心",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -195,7 +195,7 @@
 			"path": "pages/group/group",
 			"style": {
 				"navigationBarTitleText": "组局广场",
-				"navigationBarBackgroundColor": "#355C43",
+				"navigationBarBackgroundColor": "#2D8A74",
 				"navigationBarTextStyle": "white",
 				"enablePullDownRefresh": true,
 				"navigationStyle": "custom"
@@ -263,7 +263,7 @@
 			"path": "pages/user/subscription/buy",
 			"style": {
 				"navigationBarTitleText": "卡包详情",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -271,7 +271,7 @@
 			"path": "pages/user/subscription/my",
 			"style": {
 				"navigationBarTitleText": "我的卡包",
-				"navigationBarBackgroundColor": "#F7F5F1",
+				"navigationBarBackgroundColor": "#F8F6F2",
 				"navigationBarTextStyle": "black",
 				"navigationStyle": "custom"
 			}
@@ -282,9 +282,9 @@
 		"navigationBarTitleText": "",
 		"navigationBarTextStyle": "white",
 		"navigationBarBackgroundColor": "#007AFF",
-		"backgroundColor": "#F8F8F8",
-		"backgroundColorTop": "#F4F5F6",
-		"backgroundColorBottom": "#F4F5F6",
+		"backgroundColor": "#F8F6F2",
+		"backgroundColorTop": "#F8F6F2",
+		"backgroundColorBottom": "#F8F6F2",
 		"h5": {
 			"maxWidth": 1190,
 			"navigationBarTextStyle": "black",
@@ -292,8 +292,8 @@
 		}
 	},
 	"tabBar": {
-		"color": "#8A8179",
-		"selectedColor": "#B85F37",
+		"color": "#7D746D",
+		"selectedColor": "#E05A36",
 		"borderStyle": "white",
 		"backgroundColor": "#FFFFFF",
 		"list": [
@@ -302,12 +302,6 @@
 				"iconPath": "static/tab-home.png",
 				"selectedIconPath": "static/tab-home-current.png",
 				"text": "首页"
-			},
-			{
-				"pagePath": "pages/voucher/voucher",
-				"iconPath": "static/tab-voucher.png",
-				"selectedIconPath": "static/tab-voucher-current.png",
-				"text": "商城"
 			},
 			{
 				"pagePath": "pages/tabBar/appoint/appoint",
@@ -320,6 +314,12 @@
 				"iconPath": "static/tab-group.png",
 				"selectedIconPath": "static/tab-group-current.png",
 				"text": "组局"
+			},
+			{
+				"pagePath": "pages/voucher/voucher",
+				"iconPath": "static/tab-voucher.png",
+				"selectedIconPath": "static/tab-voucher-current.png",
+				"text": "福利"
 			},
 			{
 				"pagePath": "pages/user/user",

@@ -7,7 +7,7 @@
       </view>
       <view class="shop-info">
         <text class="shop-name">摸鱼划水吧</text>
-        <text class="shop-tag">桌游 · 棋牌 · 社交</text>
+        <text class="shop-tag">主机 · 漫画 · 桌游 · 拼豆</text>
       </view>
     </view>
 
@@ -72,8 +72,8 @@
 
     <view class="perler-value-card" v-else>
       <view class="perler-value-head">
-        <text class="perler-value-kicker">不是无限材料，是一整天的创作时间</text>
-        <text class="perler-value-title">{{ isUpgradeMode ? '已经到店，补差即可开做' : '拼豆、桌游、漫画可以随时换着玩' }}</text>
+        <text class="perler-value-kicker">一整天沉浸创作 · 社恐友好不催场</text>
+        <text class="perler-value-title">{{ isUpgradeMode ? '已经到店，补差即可开做' : '拼豆、漫画、桌游随时切着玩' }}</text>
       </view>
       <view class="perler-value-grid">
         <view class="perler-value-item">
@@ -143,6 +143,16 @@
               {{ selectedSubscription ? '已选' : (usableSubscriptions.length > 0 ? '去选择' : '去购卡') }}
             </text>
           </view>
+        </view>
+        <view :class="recommendedCardOffer.cardClass" v-if="recommendedCardOffer" @click="goBuyRecommendedCard">
+          <view class="upsell-left">
+            <view class="upsell-head">
+              <text class="upsell-badge">{{ recommendedCardOffer.badgeText }}</text>
+              <text class="upsell-title">{{ recommendedCardOffer.title }}</text>
+            </view>
+            <text class="upsell-desc">{{ recommendedCardOffer.desc }}</text>
+          </view>
+          <text class="upsell-cta">{{ recommendedCardOffer.ctaText }}</text>
         </view>
         <view class="subscription-breakdown" v-if="supportsSubscription && selectedSubscription">
           <view class="subscription-breakdown-copy">
@@ -468,6 +478,7 @@ export default {
       mySubscriptions: [],
       selectedSubscription: null,
       subscriptionPickerOpen: false,
+      recommendedHallCards: [],
     };
   },
 
@@ -752,6 +763,81 @@ export default {
       if (!this.rechargeRecommendAmount) return '充值';
       return '充' + this.rechargeRecommendAmount + '元更省心';
     },
+
+    recommendedCardOffer() {
+      if (!this.supportsSubscription || this.selectedSubscription || this.usableSubscriptions.length > 0) return null;
+      const cards = (this.recommendedHallCards || []).filter(c => {
+        if (!c || c.can_purchase === false) return false;
+        const t = SUBSCRIPTION.getCardTargetType ? SUBSCRIPTION.getCardTargetType(c) : Number(c.target_type);
+        return t === 1 && Number(c.total_limit) > 0 && Number(c.price) > 0;
+      });
+      if (!cards.length) return null;
+      const fmtYuan = fen => {
+        const v = Math.max(0, Number(fen) || 0) / 100;
+        return v % 1 === 0 ? v.toFixed(0) : v.toFixed(2).replace(/\.?0+$/, '');
+      };
+      // 1. 优先找“本单直接立省”的同行卡（如3人买大厅票 ¥114 → 换3次卡 ¥99，今天就刷完）
+      let bestInstant = null;
+      if (this.ticketCount >= 2) {
+        cards.forEach(c => {
+          const total = Number(c.total_limit) || 0;
+          const rule = SUBSCRIPTION.getUsageRule ? SUBSCRIPTION.getUsageRule(c, SUBSCRIPTION.SLOT_TICKET) : null;
+          const maxPerOrder = rule ? (Number(rule.max_per_order) || 0) : 0;
+          const canCoverOrder = total >= this.ticketCount && (maxPerOrder === 0 || maxPerOrder >= this.ticketCount);
+          const saveFen = this.basePriceFen - Number(c.price);
+          if (canCoverOrder && saveFen > 0) {
+            if (!bestInstant || saveFen > bestInstant.saveFen) {
+              bestInstant = { card: c, saveFen };
+            }
+          }
+        });
+      }
+      if (bestInstant) {
+        const c = bestInstant.card;
+        const total = Number(c.total_limit);
+        const remain = total - this.ticketCount;
+        const remainTip = remain > 0 ? '，还剩' + remain + '次下次用' : '，今天一次刷完';
+        return {
+          card: c,
+          instant: true,
+          cardClass: 'card-upsell-banner instant',
+          badgeText: '本单立省¥' + fmtYuan(bestInstant.saveFen),
+          title: '换「' + c.name + '」仅 ¥' + fmtYuan(c.price),
+          desc: '单买 ¥' + fmtYuan(this.basePriceFen) + remainTip + '，买完自动返回抵扣',
+          ctaText: '立省购卡 ›',
+        };
+      }
+      // 2. 找门槛最低且单次确实比门市价便宜的常客卡
+      const cheaper = cards
+        .map(c => ({ card: c, unitFen: Math.round(Number(c.price) / Number(c.total_limit)) }))
+        .filter(item => item.unitFen < this.hallPriceFen)
+        .sort((a, b) => Number(a.card.price) - Number(b.card.price));
+      if (!cheaper.length) return null;
+      const pick = cheaper[0];
+      const c = pick.card;
+      const total = Number(c.total_limit);
+      const unitSaveFen = Math.max(0, this.hallPriceFen - pick.unitFen);
+      if (this.ticketCount >= 2 && total > this.ticketCount) {
+        return {
+          card: c,
+          instant: false,
+          cardClass: 'card-upsell-banner',
+          badgeText: '同行更省',
+          title: '「' + c.name + '」¥' + fmtYuan(c.price) + ' · 共' + total + '次',
+          desc: '今天刷' + this.ticketCount + '次，剩' + (total - this.ticketCount) + '次下次用 · 约¥' + fmtYuan(pick.unitFen) + '/次',
+          ctaText: '去看看 ›',
+        };
+      }
+      return {
+        card: c,
+        instant: false,
+        cardClass: 'card-upsell-banner',
+        badgeText: '每次省¥' + fmtYuan(unitSaveFen),
+        title: '「' + c.name + '」折合 ¥' + fmtYuan(pick.unitFen) + '/次',
+        desc: '共' + total + '次仅 ¥' + fmtYuan(c.price) + '，买完自动返回抵扣本单',
+        ctaText: '看卡包 ›',
+      };
+    },
   },
 
   watch: {
@@ -796,6 +882,7 @@ export default {
     // 只恢复购卡前的本地人数/模式；票价、券与卡包重新加载。
     this.restoreCheckoutDraft(MALL_NAV.takeCheckoutDraft('ticket_checkout', options && options.mall_return_id));
     this.loadTicketPrice();
+    if (this.supportsSubscription) this.loadRecommendedHallCards();
     if (this.hasLogin) {
       if (this.supportsStandardBenefits) this.loadMyCoupons();
       if (this.supportsSubscription) this.loadMySubscriptions();
@@ -888,6 +975,46 @@ export default {
     selectSubscription(sub) {
       this.selectedSubscription = sub;
       this.subscriptionPickerOpen = false;
+    },
+
+    async loadRecommendedHallCards() {
+      if (typeof AUTH.getSubscriptionCards !== 'function') return;
+      try {
+        const res = await AUTH.getSubscriptionCards(this.token || undefined);
+        if (res && res._status === 0 && Array.isArray(res.data)) {
+          this.recommendedHallCards = res.data;
+        }
+      } catch (e) {}
+    },
+
+    goBuyRecommendedCard() {
+      const offer = this.recommendedCardOffer;
+      if (!offer || !offer.card || !offer.card.object_id) {
+        this.goBuySubscription();
+        return;
+      }
+      const amount = Math.ceil(this.basePriceFen / 100);
+      AUTH.trackEvent({
+        event: 'subscription_entry_click',
+        page_path: 'pages/ticket/buy',
+        source: 'ticket_checkout',
+        card_id: offer.card.object_id,
+        instant_save: !!offer.instant
+      }, this.token).catch(function() {});
+      let returnUrl = '/pages/ticket/buy?count=' + this.ticketCount + '&mode=' + encodeURIComponent(this.ticketMode);
+      if (this.isUpgradeMode) {
+        returnUrl += '&source_order=' + encodeURIComponent(this.sourceOrderNumber) + '&max_count=' + this.maxUpgradeCount;
+      }
+      const intent = {
+        source: 'ticket_checkout', targetType: 1, amount, returnToCheckout: true,
+        returnUrl,
+        returnDraft: { ticketCount: this.ticketCount, ticketMode: this.ticketMode }
+      };
+      if (typeof MALL_NAV.openCardConfirm === 'function') {
+        MALL_NAV.openCardConfirm(offer.card.object_id, intent);
+      } else {
+        MALL_NAV.openCardMall(intent);
+      }
     },
 
     goBuySubscription() {
@@ -1117,12 +1244,13 @@ export default {
 </script>
 
 <style lang="scss">
-$page-color: #F7F5F1;
-$primary: #C96B3F;
-$gold: #D99028;
-$dark: #332D28;
-$gray: #8B8178;
-$light-gray: #EAE5DF;
+$page-color: #F8F6F2;
+$primary: #E05A36;
+$mint: #2D8A74;
+$gold: #F2B94B;
+$dark: #221F1D;
+$gray: #7D746D;
+$light-gray: #EAE4DB;
 
 page {
   background: $page-color;
@@ -1635,6 +1763,63 @@ page {
     }
   }
 }
+.card-upsell-banner {
+  margin: 4rpx 0 14rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
+  background: #FFF6F1;
+  border: 2rpx solid #F3C4B4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  &.instant {
+    background: linear-gradient(135deg, #FFF3EC 0%, #FFE9DD 100%);
+    border-color: #221F1D;
+    box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.10);
+  }
+  .upsell-left {
+    flex: 1;
+    min-width: 0;
+  }
+  .upsell-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10rpx;
+    margin-bottom: 6rpx;
+  }
+  .upsell-badge {
+    padding: 3rpx 12rpx;
+    border-radius: 8rpx;
+    background: #E05A36;
+    color: #FFF;
+    font-size: 20rpx;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .upsell-title {
+    font-size: 25rpx;
+    font-weight: 700;
+    color: #221F1D;
+  }
+  .upsell-desc {
+    display: block;
+    font-size: 22rpx;
+    color: #7A5C4E;
+    line-height: 1.45;
+  }
+  .upsell-cta {
+    flex-shrink: 0;
+    padding: 10rpx 18rpx;
+    border-radius: 12rpx;
+    background: #221F1D;
+    color: #FFF;
+    font-size: 22rpx;
+    font-weight: 700;
+  }
+}
+
 .fixed-price-row {
   align-items: flex-start !important;
   padding: 18rpx 0 !important;
@@ -1753,14 +1938,16 @@ page {
     }
   }
   .submit-btn {
-    background: #C96B3F;
+    background: #E05A36;
     color: #fff;
     font-size: 29rpx;
     font-weight: bold;
     padding: 20rpx 54rpx;
-    border-radius: 14rpx;
-    &.btn-disabled { opacity: 0.6; }
-    &:active { transform: scale(0.98); }
+    border-radius: 16rpx;
+    border: 2rpx solid #221F1D;
+    box-shadow: 0 5rpx 0 rgba(34, 31, 29, 0.16);
+    &.btn-disabled { opacity: 0.6; box-shadow: none; }
+    &:active { transform: translateY(2rpx); }
   }
 }
 

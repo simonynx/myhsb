@@ -5,7 +5,7 @@ const vm = require('vm');
 const storage = {};
 const actions = [];
 const uni = { setStorageSync: (key, value) => { storage[key] = value; }, getStorageSync: key => storage[key],
-  removeStorageSync: key => { delete storage[key]; }, switchTab: value => actions.push(value.url), redirectTo: value => actions.push(value.url) };
+  removeStorageSync: key => { delete storage[key]; }, switchTab: value => actions.push(value.url), navigateTo: value => actions.push(value.url), redirectTo: value => actions.push(value.url) };
 const context = { module: { exports: {} }, uni, Date, Number };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../utils/mallNavigation.js'), 'utf8').replace('export default', 'module.exports ='), context);
 const N = context.module.exports;
@@ -50,8 +50,18 @@ assert.strictEqual(N.takeCardIntent(), null);
 const pages = fs.readFileSync(path.join(__dirname, '../pages.json'), 'utf8');
 const tabBar = pages.slice(pages.indexOf('"tabBar"'));
 assert.strictEqual((tabBar.match(/"pagePath"/g) || []).length, 5);
-assert(tabBar.includes('"text": "商城"'));
+assert(tabBar.includes('"text": "福利"'));
 assert(!tabBar.includes('"text": "卡券"'));
+const tabOrder = Array.from(tabBar.matchAll(/"text":\s*"([^"]+)"/g), m => m[1]);
+assert.deepStrictEqual(tabOrder, ['首页', '预约', '组局', '福利', '我的']);
+const confirmIntent = N.openCardConfirm('card-direct', {
+  source: 'ticket_checkout', targetType: 1, amount: 114, returnToCheckout: true,
+  returnUrl: '/pages/ticket/buy?count=3&mode=hall', returnDraft: { ticketCount: 3, ticketMode: 'hall' },
+});
+const confirmUrl = actions.pop();
+assert(confirmUrl.startsWith('/pages/user/subscription/buy?card_id=card-direct&source=ticket_checkout'));
+assert(confirmUrl.includes('return_to_checkout=1'));
+assert.strictEqual(N.takeCheckoutDraft('ticket_checkout', confirmIntent.returnId).ticketCount, 3);
 assert(pages.includes('"path": "pages/voucher/claim"'));
 assert(pages.includes('"navigationBarTitleText": "卡包详情"'));
 console.log('Mall navigation: exact card route, safe checkout return and one-shot volatile drafts passed');

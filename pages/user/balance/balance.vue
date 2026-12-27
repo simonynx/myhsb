@@ -66,9 +66,9 @@
 	var TYPE_MAP = [
 		{ keywords: ['充值'], label: '充值', icon: '充', color: '#B95730', bg: '#FDF1E8' },
 		{ keywords: ['余额支付', '购买商品', '扣款', '抵扣余额', '预占余额'], label: '消费', icon: '消', color: '#A65A4E', bg: '#F9ECEA' },
-		{ keywords: ['退款', '退还', '释放余额', '退出拼团', '解散', '冲突'], label: '退款', icon: '退', color: '#4E7754', bg: '#EAF4EC' },
+		{ keywords: ['退款', '退还', '释放余额', '退出拼团', '解散', '冲突'], label: '退款', icon: '退', color: '#2D8A74', bg: '#EAF4EC' },
 		{ keywords: ['积分兑换'], label: '兑换', icon: '兑', color: '#B07422', bg: '#FDF5E6' },
-		{ keywords: ['优惠券', '赠送余额'], label: '赠送', icon: '赠', color: '#4E7754', bg: '#EAF4EC' },
+		{ keywords: ['优惠券', '赠送余额'], label: '赠送', icon: '赠', color: '#2D8A74', bg: '#EAF4EC' },
 	];
 	var DEFAULT_TYPE = { label: '其他', icon: '记', color: '#7A6C5F', bg: '#F2EEE8' };
 
@@ -191,7 +191,7 @@
 
 <style lang="scss">
 page {
-	background: #F7F5F1;
+	background: #F8F6F2;
 }
 .page-wrapper {
 	min-height: 100vh;
@@ -202,7 +202,7 @@ page {
 /* ===== 余额卡片 ===== */
 .balance-card {
 	margin: 20rpx 24rpx 28rpx;
-	background: linear-gradient(135deg, #C96B3F, #A84E27);
+	background: linear-gradient(135deg, #E05A36, #C24524);
 	border-radius: 24rpx;
 	padding: 44rpx 36rpx 36rpx;
 	text-align: center;
@@ -266,7 +266,7 @@ page {
 .section-title {
 	font-size: 30rpx;
 	font-weight: bold;
-	color: #332D28;
+	color: #221F1D;
 }
 .section-count {
 	font-size: 24rpx;
@@ -361,7 +361,7 @@ page {
 	font-size: 34rpx;
 	font-weight: bold;
 }
-.record-amount.plus { color: #4E7754; }
+.record-amount.plus { color: #2D8A74; }
 .record-amount.minus { color: #B95730; }
 
 /* ===== 空状态 ===== */

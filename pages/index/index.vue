@@ -82,8 +82,8 @@
 				<text class="hero-hours">{{ businessHoursText }}</text>
 			</view>
 			<view class="hero-content">
-				<text class="hero-kicker">福州 · 朋友的线下据点</text>
-				<text class="hero-title">给日常，放个小假</text>
+				<text class="hero-kicker">福州 · 你的线下秘密基地</text>
+				<text class="hero-title">下课放空，周末开黑</text>
 				<text class="hero-subtitle">{{ heroPlayText }}</text>
 				<view class="hero-value-line">
 					<text class="hero-value-main">大厅 {{ ticketPriceText }}</text>
@@ -139,7 +139,7 @@
 					<text class="play-option-name">{{ option.name }}</text>
 					<text class="play-option-desc">{{ option.desc }}</text>
 					<view class="play-inclusions" v-if="option.key === 'hall'">
-						<text>桌游畅玩</text><text>漫画小说</text><text>零食茶水</text>
+						<text>桌游畅玩</text><text>漫画随便翻</text><text>零食茶水</text><text>社恐友好</text>
 					</view>
 					<view class="play-option-foot">
 						<text class="play-option-price">{{ option.price }}</text>
@@ -164,11 +164,11 @@
 		</view>
 
 		<view class="social-section" @tap="goToGroupSquare">
-			<view class="social-mark">局</view>
+			<view class="social-mark">🎮</view>
 			<view class="social-copy">
-				<text class="social-kicker">不想一个人开场</text>
-				<text class="social-title">好玩的局，一起凑</text>
-				<text class="social-desc">找搭子，或发起自己的包厢局</text>
+				<text class="social-kicker">缺队友开黑？来凑一桌</text>
+				<text class="social-title">好玩的局，一起组</text>
+				<text class="social-desc">一个人也能秒拼搭子，或发起自己的包厢局</text>
 			</view>
 			<text class="social-action">去组局 ›</text>
 		</view>
@@ -178,12 +178,12 @@
 			<view class="section-heading compact">
 				<view>
 					<text class="section-kicker">玩得尽兴，也花得明白</text>
-					<text class="section-title">还有这些小便利</text>
+					<text class="section-title">基地小便利</text>
 				</view>
 			</view>
 			<view class="service-list">
 				<view class="service-row perler" v-if="perlerEnabled" @tap="openPerlerUpgradeEntry">
-					<text class="service-mark">豆</text>
+					<text class="service-mark">🧩</text>
 					<view class="service-copy">
 						<text class="service-title">临时想玩拼豆</text>
 						<text class="service-sub">会员或小程序订单{{ perlerUpgradePriceText }}，外部团购核验{{ perlerChannelUpgradePriceText }}</text>
@@ -191,12 +191,12 @@
 					<text class="service-action">查资格 ›</text>
 				</view>
 				<view class="service-row saver" @tap="goToSubscriptionMall">
-					<text class="service-mark">省</text>
+					<text class="service-mark">🎟️</text>
 					<view class="service-copy">
-						<text class="service-title">常来玩，看看卡包</text>
-						<text class="service-sub">大厅次卡、包厢小时卡，适用范围见详情</text>
+						<text class="service-title">领券省钱 · 常客卡包与积分好物</text>
+						<text class="service-sub">先领券再下单，多人同行换次卡当场立省</text>
 					</view>
-					<text class="service-action">逛商城 ›</text>
+					<text class="service-action">逛福利社 ›</text>
 				</view>
 			</view>
 		</view>
@@ -238,7 +238,7 @@
 			</view>
 			<view class="store-panel">
 				<view class="store-primary-row" @tap="openLocation">
-					<text class="store-row-mark">位</text>
+					<text class="store-row-mark">📍</text>
 					<view class="store-row-copy">
 						<text class="store-row-label">门店地址</text>
 						<text class="store-row-value">{{ storeAddressText }}</text>
@@ -327,9 +327,9 @@
 					{
 						key: 'hall',
 						iconClass: 'play-icon dice',
-						badge: '营业时段不限时',
+						badge: '全天不限时',
 						name: '大厅自由畅玩',
-						desc: '营业时段不限时，独自放松或和朋友开一局',
+						desc: '一个人看漫放空不催场，也能和朋友开桌游',
 						price: this.ticketPriceText,
 						actionText: '买票入场',
 						action: 'ticket',
@@ -339,9 +339,9 @@
 					{
 						key: 'room',
 						iconClass: 'play-icon controller',
-						badge: '独立空间',
+						badge: 'PS5 / Switch',
 						name: '预约包厢',
-						desc: '主机、聚会，选好房间和时段',
+						desc: '主机开黑、观影聚会，独立空间不打扰',
 						price: this.roomStartingPriceText,
 						actionText: '选房间',
 						action: 'reserve',
@@ -354,7 +354,7 @@
 						iconClass: 'play-icon pixels',
 						badge: '含大厅入场',
 						name: '拼豆慢慢玩',
-						desc: '含1份标准材料，成品可以带走',
+						desc: '沉浸创作一整天，含标准材料可带走成品',
 						price: this.perlerDayPriceText,
 						actionText: '买拼豆票',
 						action: 'perler',
@@ -1397,13 +1397,13 @@
 <style lang="scss">
 /* ===== 2026 首页重构 ===== */
 page {
-	background: #F7F5F1;
+	background: #F8F6F2;
 }
 
 .page-wrapper {
 	min-height: 100vh;
 	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
-	background: #F7F5F1;
+	background: #F8F6F2;
 }
 
 .marketing-popup {
@@ -1615,9 +1615,9 @@ page {
 	margin: 18rpx 24rpx 0;
 	padding: 20rpx 22rpx;
 	border-radius: 22rpx;
-	border: 1rpx solid #EBD3B9;
-	background: linear-gradient(125deg, #FFF8EC, #F7E8D2);
-	box-shadow: 0 6rpx 18rpx rgba(168, 107, 63, 0.08);
+	border: 2rpx solid #221F1D;
+	background: linear-gradient(125deg, #FFF7EC, #FFE8D4);
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.10);
 }
 
 .weekday-banner-top {
@@ -1628,12 +1628,12 @@ page {
 }
 
 .weekday-banner-badge {
-	padding: 3rpx 12rpx;
+	padding: 4rpx 14rpx;
 	border-radius: 8rpx;
-	background: rgba(185, 87, 48, 0.12);
-	color: #9A4A26;
+	background: #F2B94B;
+	color: #221F1D;
 	font-size: 21rpx;
-	font-weight: 700;
+	font-weight: 800;
 }
 
 .weekday-banner-status { color: #78614B; font-size: 21rpx; font-weight: 600; }
@@ -1658,22 +1658,23 @@ page {
 	flex-wrap: wrap;
 }
 
-.weekday-banner-title { font-size: 29rpx; font-weight: 800; color: #4A3423; }
-.weekday-banner-price { display: flex; align-items: baseline; gap: 3rpx; color: #B95730; }
+.weekday-banner-title { font-size: 29rpx; font-weight: 800; color: #221F1D; }
+.weekday-banner-price { display: flex; align-items: baseline; gap: 3rpx; color: #E05A36; }
 .weekday-price-currency { font-size: 26rpx; font-weight: 700; }
 .weekday-price-value { font-size: 46rpx; font-weight: 800; line-height: 1.1; }
 .weekday-price-unit { font-size: 22rpx; margin-left: 2rpx; }
-.weekday-banner-sub { display: block; margin-top: 6rpx; font-size: 22rpx; color: #73583F; line-height: 1.45; overflow-wrap: anywhere; }
-.weekday-banner-note { display: block; margin-top: 10rpx; padding-top: 10rpx; border-top: 1rpx dashed rgba(185, 87, 48, 0.18); font-size: 21rpx; line-height: 1.4; color: #836A53; }
+.weekday-banner-sub { display: block; margin-top: 6rpx; font-size: 22rpx; color: #6E5847; line-height: 1.45; overflow-wrap: anywhere; }
+.weekday-banner-note { display: block; margin-top: 10rpx; padding-top: 10rpx; border-top: 1rpx dashed rgba(224, 90, 54, 0.22); font-size: 21rpx; line-height: 1.4; color: #7D6756; }
 .weekday-banner-cta {
 	flex-shrink: 0;
 	padding: 14rpx 22rpx;
 	border-radius: 14rpx;
-	background: #C96B3F;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
 	color: #FFF;
 	font-size: 23rpx;
-	font-weight: 700;
-	box-shadow: 0 4rpx 12rpx rgba(185, 87, 48, 0.22);
+	font-weight: 800;
+	box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
 	white-space: nowrap;
 }
 
@@ -1908,10 +1909,11 @@ page {
 
 .hero-book {
 	flex: 1;
-	background: #C96B3F;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
 	color: #FFF;
 	gap: 8rpx;
-	box-shadow: 0 8rpx 20rpx rgba(185, 87, 48, 0.34);
+	box-shadow: 0 6rpx 0 rgba(34, 31, 29, 0.26);
 }
 
 .hero-book text { font-size: 28rpx; }
@@ -2016,10 +2018,10 @@ page {
 	min-height: 304rpx;
 	padding: 24rpx;
 	box-sizing: border-box;
-	border: 1rpx solid #E6DDD2;
+	border: 2rpx solid #221F1D;
 	border-radius: 24rpx;
 	background: #FFF;
-	box-shadow: 0 6rpx 18rpx rgba(51, 45, 40, 0.045);
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08);
 	display: flex;
 	flex-direction: column;
 }
@@ -2034,8 +2036,8 @@ page {
 	background: #FFFCF7;
 }
 
-.play-option.perler { background: #EDF3EB; border-color: #D7E2D3; }
-.play-option.room { background: #F2ECE4; border-color: #E2D7C9; }
+.play-option.perler { background: #EBF7F4; border-color: #221F1D; }
+.play-option.room { background: #F4F5FC; border-color: #221F1D; }
 
 .play-option-head {
 	display: flex;
@@ -2053,11 +2055,15 @@ page {
 .play-option.hall .play-option-badge { display: none; }
 
 .play-option-badge {
-	font-size: 21rpx;
-	color: #756454;
+	padding: 4rpx 12rpx;
+	border-radius: 8rpx;
+	background: #EEF0FB;
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #5663B8;
 }
 
-.perler .play-option-badge { color: #547352; }
+.perler .play-option-badge { background: rgba(45, 138, 116, 0.14); color: #2D8A74; }
 
 .play-icon {
 	position: relative;
@@ -2169,28 +2175,30 @@ page {
 .play-option-price {
 	font-size: 26rpx;
 	font-weight: 800;
-	color: #9A4A26;
+	color: #E05A36;
 }
 
-.perler .play-option-price { color: #476B44; }
-.room .play-option-price { color: #9A4A26; font-size: 25rpx; }
+.perler .play-option-price { color: #2D8A74; }
+.room .play-option-price { color: #5663B8; font-size: 25rpx; }
 
 .play-option-action {
 	font-size: 23rpx;
-	font-weight: 700;
-	color: #9A4A26;
+	font-weight: 800;
+	color: #E05A36;
 	white-space: nowrap;
 }
 
 .hall .play-option-action {
 	padding: 12rpx 24rpx;
 	border-radius: 14rpx;
-	background: #C96B3F;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
 	color: #FFF;
-	box-shadow: 0 4rpx 12rpx rgba(201, 107, 63, 0.24);
+	box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
 }
 
-.perler .play-option-action { color: #476B44; }
+.perler .play-option-action { color: #2D8A74; }
+.room .play-option-action { color: #5663B8; }
 
 .home-prompt {
 	margin: 24rpx 24rpx 0;

@@ -10,7 +10,8 @@
 		<block v-if="currentGoods">
 			<view class="product-card">
 				<view class="product-heading">
-					<view class="product-mark"><text>{{ goodsMark }}</text></view>
+					<image v-if="goodsImageUrl" :src="goodsImageUrl" mode="aspectFill" class="product-photo" />
+					<view v-else class="product-mark"><text>{{ goodsIconEmoji }}</text></view>
 					<view class="product-copy">
 						<text class="exchange-label">{{ exchangeLabel }}</text>
 						<text class="product-name">{{ currentGoods.name }}</text>
@@ -210,6 +211,14 @@ export default {
 			var period = { month: '每月', week: '每周', day: '每日' }[this.currentGoods.max_buy_period] || '每人';
 			var unit = this.isCouponGoods ? '张' : '件';
 			return period + '限购 ' + this.currentGoods.max_buy_per_user + unit + ' · 已购 ' + this.userBoughtCount + unit;
+		},
+		goodsImageUrl() {
+			return (this.currentGoods && (this.currentGoods.image || this.currentGoods.cover_image || this.currentGoods.pic)) || '';
+		},
+		goodsIconEmoji() {
+			if (this.isCouponGoods) return '🎟️';
+			var icons = { 2: '🍜', 3: '✨', 4: '🎮', 5: '🎁' };
+			return (this.currentGoods && icons[Number(this.currentGoods.goods_type)]) || '🛍️';
 		},
 		goodsMark() {
 			if (this.isCouponGoods) return '券';
@@ -550,11 +559,11 @@ export default {
 </script>
 
 <style lang="scss">
-$primary: #B65E3D;
-$bg: #FAF7F0;
-$text: #42362D;
-$muted: #7A6C5F;
-$line: #E7DCCD;
+$primary: #E05A36;
+$bg: #F8F6F2;
+$text: #221F1D;
+$muted: #7D746D;
+$line: #EAE4DB;
 
 page { background: $bg; }
 .page-wrapper {
@@ -590,6 +599,13 @@ button {
 }
 .product-card { padding: 28rpx; }
 .product-heading { display: flex; align-items: center; gap: 24rpx; }
+.product-photo {
+	width: 112rpx;
+	height: 112rpx;
+	flex-shrink: 0;
+	border-radius: 22rpx;
+	border: 2rpx solid #221F1D;
+}
 .product-mark {
 	width: 108rpx;
 	height: 108rpx;
@@ -597,11 +613,12 @@ button {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border: 2rpx solid #D9B99D;
-	border-radius: 24rpx 30rpx 22rpx 28rpx;
-	background: #F4E5D6;
+	border: 2rpx solid #221F1D;
+	border-radius: 22rpx;
+	background: #FFF2EC;
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08);
 	color: $primary;
-	font-size: 44rpx;
+	font-size: 46rpx;
 }
 .product-copy { flex: 1; min-width: 0; }
 .exchange-label { display: block; color: $muted; font-size: 24rpx; }
@@ -693,12 +710,14 @@ button {
 	box-sizing: border-box;
 	padding: 16rpx 20rpx;
 	border-radius: 18rpx;
+	border: 2rpx solid #221F1D;
+	box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
 	background: $primary;
 	color: #FFF;
 	font-size: 28rpx;
-	font-weight: 600;
+	font-weight: 700;
 	text-align: center;
 	line-height: 1.4;
-	&.disabled { background: #DBD0C4; color: #645548; }
+	&.disabled { background: #DBD0C4; border-color: #BDB4AB; color: #645548; box-shadow: none; }
 }
 </style>

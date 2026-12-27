@@ -31,7 +31,7 @@ function normalizeIntent(options) {
   };
 }
 
-function openCardMall(options) {
+function prepareCheckoutIntent(options) {
   const intent = normalizeIntent(options);
   if (intent.returnToCheckout) {
     const value = options && options.returnDraft;
@@ -47,8 +47,20 @@ function openCardMall(options) {
       checkoutDraft = null;
     }
   } else checkoutDraft = null;
+  return intent;
+}
+
+function openCardMall(options) {
+  const intent = prepareCheckoutIntent(options);
   uni.setStorageSync(INTENT_KEY, intent);
   uni.switchTab({ url: '/pages/voucher/voucher' });
+  return intent;
+}
+
+function openCardConfirm(cardId, options) {
+  const intent = prepareCheckoutIntent(options);
+  const url = confirmationUrl(cardId, intent);
+  uni.navigateTo({ url });
   return intent;
 }
 
@@ -91,4 +103,4 @@ function takeCheckoutDraft(source, returnId) {
   return saved.value;
 }
 
-export default { openCardMall, takeCardIntent, confirmationUrl, resumeCheckout, takeCheckoutDraft };
+export default { openCardMall, openCardConfirm, takeCardIntent, confirmationUrl, resumeCheckout, takeCheckoutDraft };

@@ -416,8 +416,8 @@
 </script>
 
 <style lang="scss" scoped>
-$primary: #C96B3F;
-$green: #4E7754;
+$primary: #E05A36;
+$green: #2D8A74;
 $gold: #D99028;
 $red: #B5534F;
 $gray: #8B8178;

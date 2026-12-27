@@ -17,6 +17,13 @@
 				<button class="primary-button" @tap="goBenefits">兑换福利</button>
 				<button class="secondary-button" @tap="goConsume">消费抵扣</button>
 			</view>
+			<view class="quest-progress" v-if="nextRewardProgress.visible">
+				<view class="quest-head">
+					<text class="quest-text">{{ nextRewardProgress.text }}</text>
+					<text class="quest-pct">{{ nextRewardProgress.badge }}</text>
+				</view>
+				<view class="quest-track"><view :class="nextRewardProgress.fillClass" :style="nextRewardProgress.fillStyle"></view></view>
+			</view>
 			<text class="value-text" v-if="eligibilityKnown && balanceView.valueText">{{ balanceView.valueText }}</text>
 			<text class="cap-note">本单抵扣额度以订单金额和结算规则为准。</text>
 		</view>
@@ -45,13 +52,19 @@
 			</view>
 			<view v-else-if="benefitList.length">
 				<view :class="item.itemClass" v-for="item in benefitList" :key="item.object_id" @tap="openGoods(item, 'list')">
-					<view class="item-top">
-						<text class="item-title">{{ item.name }}</text>
-						<text class="tag" v-if="item.kindText">{{ item.kindText }}</text>
-						<text class="ready-tag" v-if="item.readyBadge">可兑换</text>
+					<view class="item-main-row">
+						<image v-if="item.imageUrl" :src="item.imageUrl" mode="aspectFill" class="item-photo" />
+						<view v-else :class="item.iconClass"><text>{{ item.iconEmoji }}</text></view>
+						<view class="item-body">
+							<view class="item-top">
+								<text class="item-title">{{ item.name }}</text>
+								<text class="tag" v-if="item.kindText">{{ item.kindText }}</text>
+								<text class="ready-tag" v-if="item.readyBadge">可兑换</text>
+							</view>
+							<text class="state-text" v-if="!item.canExchange">{{ item.stateText }}</text>
+							<text class="condition-text" v-if="item.conditionText">{{ item.conditionText }}</text>
+						</view>
 					</view>
-					<text class="state-text" v-if="!item.canExchange">{{ item.stateText }}</text>
-					<text class="condition-text" v-if="item.conditionText">{{ item.conditionText }}</text>
 					<view class="item-footer"><text class="price">{{ item.priceText }}</text><button :class="item.buttonClass" @tap.stop="openGoods(item, 'button')">{{ item.actionText }}</button></view>
 				</view>
 			</view>
@@ -115,6 +128,9 @@ export default {
 				const stateText = this.signedIn && !this.eligibilityKnown && !item.soldOut ? '账户待更新，兑换资格待确认' : item.stateText;
 				return Object.assign({}, item, {
 					limitText, levelText, stateText,
+					imageUrl: item.image || item.cover_image || item.pic || '',
+					iconEmoji: item.coupon_template_id ? '🎟️' : Number(item.goods_type) === 5 ? '🎁' : Number(item.goods_type) === 4 ? '🎮' : '🍜',
+					iconClass: 'item-icon ' + (item.coupon_template_id ? 'coupon' : 'type-' + (Number(item.goods_type) || 2)),
 					conditionText: [levelText !== stateText ? levelText : '', limitText].filter(Boolean).join(' · '),
 					kindText: Number(item.exchange_type) === 3 ? '积分＋现金' : item.coupon_template_id ? '消费券' : '',
 					readyBadge: readyIds.includes(item.object_id),
@@ -122,6 +138,20 @@ export default {
 					buttonClass: item.canExchange && Number(item.exchange_type) === 2 ? 'primary-button' : 'secondary-button',
 				});
 			});
+		},
+		nextRewardProgress() {
+			if (!this.eligibilityKnown) return { visible: false, text: '', badge: '', fillStyle: 'width:0%;', fillClass: 'quest-fill' };
+			const pts = this.balanceView.points || 0;
+			const pure = this.benefitList.filter(item => Number(item.exchange_type) === 2 && !item.soldOut);
+			const ready = pure.filter(item => item.canExchange);
+			if (ready.length > 0) {
+				return { visible: true, text: '当前可直接兑换「' + ready[0].name + '」等 ' + ready.length + ' 件好物', badge: '已解锁', fillStyle: 'width:100%;', fillClass: 'quest-fill ready' };
+			}
+			const next = pure.find(item => Number(item.points_price) > pts);
+			if (!next) return { visible: false, text: '', badge: '', fillStyle: 'width:0%;', fillClass: 'quest-fill' };
+			const need = Math.max(1, Number(next.points_price) || 1);
+			const pct = Math.min(96, Math.max(8, Math.round((pts / need) * 100)));
+			return { visible: true, text: '距「' + next.name + '」还差 ' + Math.max(0, need - pts) + ' 积分', badge: pct + '%', fillStyle: 'width:' + pct + '%;', fillClass: 'quest-fill' };
 		},
 		pureBenefits() { return this.benefitList.filter(item => Number(item.exchange_type) === 2); },
 		mixedBenefits() { return this.benefitList.filter(item => Number(item.exchange_type) === 3); },
@@ -263,54 +293,70 @@ export default {
 </script>
 
 <style scoped>
-.points-page { min-height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 64rpx; background: #F7F5F1; color: #3C332B; }
+.points-page { min-height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 64rpx; background: #F8F6F2; color: #221F1D; }
 .heading { padding: 8rpx 0 24rpx; }
-.page-title { display: block; font-size: 38rpx; font-weight: 700; }
-.muted, .account-status, .cap-note, .section-note, .condition-text { display: block; font-size: 24rpx; color: #786F65; line-height: 1.6; }
-.balance-card, .rules-card, .benefit-item, .state-card, .records-card { padding: 24rpx; margin-bottom: 20rpx; background: #FFFCF7; border: 1rpx solid #E9E3D9; border-radius: 24rpx; }
+.page-title { display: block; font-size: 38rpx; font-weight: 800; }
+.muted, .account-status, .cap-note, .section-note, .condition-text { display: block; font-size: 24rpx; color: #7D746D; line-height: 1.6; }
+.balance-card, .rules-card, .benefit-item, .state-card, .records-card { padding: 24rpx; margin-bottom: 20rpx; background: #FFFCF7; border: 2rpx solid #EAE4DB; border-radius: 24rpx; }
+.balance-card { border-color: #221F1D; box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08); }
 .balance-top, .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; }
 .balance-top { margin-top: -12rpx; }
-.card-title { font-size: 28rpx; font-weight: 700; }
-.balance { display: block; font-size: 72rpx; line-height: 1.2; font-weight: 700; margin: 0 0 20rpx; color: #526E59; }
-.unit { font-size: 24rpx; font-weight: 400; margin-left: 12rpx; }
+.card-title { font-size: 28rpx; font-weight: 800; }
+.balance { display: block; font-size: 72rpx; line-height: 1.2; font-weight: 800; margin: 0 0 20rpx; color: #2D8A74; }
+.unit { font-size: 24rpx; font-weight: 600; margin-left: 12rpx; }
 .account-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; }
 .account-status { margin-bottom: 16rpx; }
 .balance-actions { display: flex; gap: 16rpx; }
 .balance-actions button { flex: 1; }
-button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 76rpx; min-width: 76rpx; margin: 0; line-height: 1.4; font-size: 26rpx; border-radius: 20rpx; }
+.quest-progress { margin-top: 20rpx; padding: 16rpx 18rpx; border-radius: 16rpx; background: #EBF7F4; }
+.quest-head { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; margin-bottom: 10rpx; }
+.quest-text { font-size: 23rpx; font-weight: 700; color: #1B4D41; }
+.quest-pct { font-size: 22rpx; font-weight: 800; color: #E05A36; flex-shrink: 0; }
+.quest-track { height: 14rpx; border-radius: 999rpx; background: rgba(45, 138, 116, 0.18); overflow: hidden; }
+.quest-fill { height: 100%; border-radius: 999rpx; background: #2D8A74; }
+.quest-fill.ready { background: #E05A36; }
+button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 76rpx; min-width: 76rpx; margin: 0; line-height: 1.4; font-size: 26rpx; border-radius: 18rpx; font-weight: 700; }
 button::after { border: none; }
 .primary-button, .secondary-button { padding: 14rpx 24rpx; }
-.primary-button { background: #B95730; color: #FFFCF7; }
-.secondary-button { background: #F2E9E0; color: #B95730; }
-.text-button { padding: 12rpx 8rpx; background: transparent; color: #B95730; font-size: 24rpx; }
-.value-text { display: block; margin-top: 18rpx; font-size: 26rpx; color: #526E59; line-height: 1.5; }
+.primary-button { background: #E05A36; color: #FFFCF7; }
+.secondary-button { background: #FFF2EC; color: #E05A36; }
+.text-button { padding: 12rpx 8rpx; background: transparent; color: #E05A36; font-size: 24rpx; }
+.value-text { display: block; margin-top: 18rpx; font-size: 26rpx; color: #2D8A74; font-weight: 600; line-height: 1.5; }
 .cap-note { margin-top: 12rpx; }
 .rules-card, .records-card { padding-top: 8rpx; padding-bottom: 8rpx; }
-.disclosure-button { width: 100%; padding: 12rpx 0; background: transparent; color: #3C332B; justify-content: space-between; gap: 16rpx; text-align: left; }
-.disclosure-label, .record-count { font-size: 24rpx; color: #786F65; font-weight: 400; flex-shrink: 0; }
-.rules-content, .records-content, .records-error { padding: 12rpx 0 16rpx; border-top: 1rpx solid #E9E3D9; }
+.disclosure-button { width: 100%; padding: 12rpx 0; background: transparent; color: #221F1D; justify-content: space-between; gap: 16rpx; text-align: left; }
+.disclosure-label, .record-count { font-size: 24rpx; color: #7D746D; font-weight: 400; flex-shrink: 0; }
+.rules-content, .records-content, .records-error { padding: 12rpx 0 16rpx; border-top: 1rpx solid #EAE4DB; }
 .rule-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12rpx; font-size: 26rpx; margin-bottom: 12rpx; }
 .rules-content > .muted { margin-bottom: 10rpx; }
 .benefits-section { padding-top: 4rpx; }
 .section-note { margin: 0 0 20rpx; }
-.item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12rpx; }
-.item-title { flex: 1; min-width: 220rpx; font-size: 28rpx; font-weight: 700; line-height: 1.45; }
-.tag, .ready-tag { font-size: 24rpx; padding: 6rpx 12rpx; border-radius: 20rpx; }
-.tag { background: #F2E9E0; color: #B95730; }
-.ready-tag { background: #EBF0E8; color: #526E59; }
-.state-text { display: block; margin-top: 12rpx; color: #B95730; font-size: 24rpx; line-height: 1.5; }
-.condition-text { margin-top: 10rpx; }
-.item-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 20rpx; }
-.price { font-size: 28rpx; color: #B95730; font-weight: 700; }
+.item-main-row { display: flex; align-items: flex-start; gap: 16rpx; }
+.item-photo { width: 88rpx; height: 88rpx; border-radius: 18rpx; flex-shrink: 0; border: 2rpx solid #EAE4DB; }
+.item-icon { width: 88rpx; height: 88rpx; border-radius: 18rpx; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 40rpx; background: #FFF2EC; border: 2rpx solid #EAE4DB; }
+.item-icon.coupon { background: #FFF2EC; }
+.item-icon.type-4 { background: #EEF0FB; }
+.item-icon.type-5 { background: #FFF7E0; }
+.item-icon.type-2 { background: #EBF7F4; }
+.item-body { flex: 1; min-width: 0; }
+.item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx; }
+.item-title { flex: 1; min-width: 180rpx; font-size: 28rpx; font-weight: 800; line-height: 1.45; }
+.tag, .ready-tag { font-size: 22rpx; padding: 5rpx 12rpx; border-radius: 10rpx; font-weight: 700; }
+.tag { background: #FFF2EC; color: #E05A36; }
+.ready-tag { background: #EBF7F4; color: #2D8A74; }
+.state-text { display: block; margin-top: 10rpx; color: #E05A36; font-size: 24rpx; line-height: 1.5; }
+.condition-text { margin-top: 8rpx; }
+.item-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 18rpx; padding-top: 14rpx; border-top: 1rpx dashed #EAE4DB; }
+.price { font-size: 30rpx; color: #E05A36; font-weight: 800; }
 .unavailable { background: #F1EEE8; }
-.state-card { text-align: center; font-size: 26rpx; color: #786F65; padding: 40rpx 24rpx; }
+.state-card { text-align: center; font-size: 26rpx; color: #7D746D; padding: 40rpx 24rpx; }
 .state-card button { display: inline-flex; margin-top: 20rpx; }
 .records-card { margin-top: 24rpx; }
 .records-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12rpx; }
-.record-item { padding: 18rpx 0; border-bottom: 1rpx solid #E9E3D9; }
+.record-item { padding: 18rpx 0; border-bottom: 1rpx solid #EAE4DB; }
 .record-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12rpx; font-size: 26rpx; }
-.record-delta { font-weight: 700; color: #786F65; }
-.record-delta.gain { color: #526E59; }
-.record-delta.spent { color: #B95730; }
-.record-meta { display: block; font-size: 24rpx; color: #786F65; line-height: 1.6; margin-top: 4rpx; }
+.record-delta { font-weight: 700; color: #7D746D; }
+.record-delta.gain { color: #2D8A74; }
+.record-delta.spent { color: #E05A36; }
+.record-meta { display: block; font-size: 24rpx; color: #7D746D; line-height: 1.6; margin-top: 4rpx; }
 </style>

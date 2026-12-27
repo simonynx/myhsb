@@ -93,5 +93,5 @@ assert(!/:(?:class|style)="[^"]*\w+\(/.test(template));
 const pagesSource = fs.readFileSync(path.join(__dirname, '../pages.json'), 'utf8');
 const homeConfig = pagesSource.match(/"path":\s*"pages\/index\/index",([\s\S]*?)"navigationStyle":\s*"custom"/)[1];
 assert(homeConfig.includes('"navigationBarTextStyle": "black"'));
-assert(homeConfig.includes('"navigationBarBackgroundColor": "#F7F5F1"'));
+assert(homeConfig.includes('"navigationBarBackgroundColor": "#F8F6F2"'));
 console.log('Home layout: prices, feature flags, entry routes, promotion and navigation insets passed');

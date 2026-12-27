@@ -143,6 +143,16 @@
                         <text class="benefit-action">{{ hoursCardBlocked && availableSubscriptionCount === 0 ? '不适用' : subscriptionActionText + ' ›' }}</text>
                     </view>
                 </view>
+                <view class="room-card-upsell" v-if="recommendedRoomCardOffer" @click="goBuyRecommendedRoomCard">
+                    <view class="room-upsell-main">
+                        <view class="room-upsell-top">
+                            <text class="room-upsell-badge">{{ recommendedRoomCardOffer.badgeText }}</text>
+                            <text class="room-upsell-title">{{ recommendedRoomCardOffer.title }}</text>
+                        </view>
+                        <text class="room-upsell-desc">{{ recommendedRoomCardOffer.desc }}</text>
+                    </view>
+                    <text class="room-upsell-cta">{{ recommendedRoomCardOffer.ctaText }}</text>
+                </view>
                 <view class="subscription-breakdown" v-if="hasSubscriptionDiscount">
                     <view class="breakdown-row" v-if="subscriptionRoomDiscountFen > 0">
                         <text>抵扣 {{ subscriptionDeductedHours }}小时包厢费</text>
@@ -468,6 +478,7 @@ export default {
             // 次卡/月卡
             priceDetailsOpen: false,
             mySubscriptions: [],
+            recommendedRoomCards: [],
             selectedSubscriptionBySlot: SUBSCRIPTION.createSelectedState(),
             subscriptionSkippedBySlot: SUBSCRIPTION.createSkippedState(),
             subscriptionPickerOpen: false,
@@ -475,7 +486,7 @@ export default {
     },
 
     computed: {
-        ...mapState(['hasLogin', 'token', 'userInfo', 'constance']),
+        ...mapState(['hasLogin', 'token', 'userInfo', 'constance', 'rechargeTiers']),
 
         safeUserInfo() {
             return this.userInfo || { points: 0, account_balance: 0, points_config: {} };
@@ -1015,18 +1026,82 @@ export default {
             return this.formatMoney(this.balanceShortfall);
         },
 
+        recommendedRoomCardOffer() {
+            if (this.hasSubscriptionDiscount || this.availableSubscriptionCount > 0 || this.hoursCardBlocked) return null;
+            if (!this.selectedRoomHours || !this.effectiveHourPriceFen || !this.recommendedRoomCards.length) return null;
+            const roomId = this.currentProduct && this.currentProduct.object_id ? String(this.currentProduct.object_id) : '';
+            const eligible = this.recommendedRoomCards.filter(c => {
+                if (!c || c.can_purchase === false) return false;
+                const t = SUBSCRIPTION.getCardTargetType ? SUBSCRIPTION.getCardTargetType(c) : Number(c.target_type);
+                if (t !== 2 || Number(c.total_limit) <= 0 || Number(c.price) <= 0) return false;
+                if (Array.isArray(c.usable_rooms) && c.usable_rooms.length > 0 && roomId) {
+                    const ok = c.usable_rooms.some(r => String((r && typeof r === 'object') ? r.object_id : r) === roomId);
+                    if (!ok) return false;
+                }
+                return true;
+            });
+            if (!eligible.length) return null;
+            const withRate = eligible.map(c => ({
+                card: c,
+                unitHourFen: Math.round(Number(c.price) / Number(c.total_limit)),
+            })).filter(x => x.unitHourFen < this.effectiveHourPriceFen)
+               .sort((a, b) => Number(a.card.price) - Number(b.card.price));
+            if (!withRate.length) return null;
+            const pick = withRate[0];
+            const c = pick.card;
+            const rule = SUBSCRIPTION.getUsageRule ? SUBSCRIPTION.getUsageRule(c, SUBSCRIPTION.SLOT_ROOM_HOURS) : null;
+            const maxPerOrder = rule ? (Number(rule.max_per_order) || 0) : 0;
+            const covered = maxPerOrder > 0 ? Math.min(this.selectedRoomHours, maxPerOrder, Number(c.total_limit)) : Math.min(this.selectedRoomHours, Number(c.total_limit));
+            const estSaveFen = Math.max(0, (this.effectiveHourPriceFen - pick.unitHourFen) * covered);
+            if (estSaveFen <= 0) return null;
+            const fmtYuan = fen => {
+                const v = Math.max(0, Number(fen) || 0) / 100;
+                return v % 1 === 0 ? v.toFixed(0) : v.toFixed(1);
+            };
+            return {
+                card: c,
+                badgeText: '本单约省¥' + fmtYuan(estSaveFen),
+                title: '换「' + c.name + '」折合 ¥' + fmtYuan(pick.unitHourFen) + '/时',
+                desc: '当前房费 ¥' + fmtYuan(this.effectiveHourPriceFen) + '/时 · 买完自动返回抵扣（入场费另计）',
+                ctaText: '去看看 ›',
+            };
+        },
+
+        rechargeRecommendTier() {
+            const shortfallFen = this.balanceShortfall;
+            if (shortfallFen <= 0) return null;
+            const rawTiers = Array.isArray(this.rechargeTiers) && this.rechargeTiers.length > 0
+                ? this.rechargeTiers
+                : [
+                    { amount: 200, present: 20, bonus: 0 },
+                    { amount: 300, present: 50, bonus: 100 },
+                    { amount: 500, present: 90, bonus: 300 },
+                    { amount: 1000, present: 200, bonus: 1000 },
+                ];
+            const tiers = rawTiers
+                .map(t => ({ amount: Number(t.amount) || 0, present: Number(t.present) || 0 }))
+                .filter(t => t.amount > 0)
+                .sort((a, b) => a.amount - b.amount);
+            if (!tiers.length) return null;
+            const currentFen = Number(this.safeUserInfo.account_balance || 0);
+            const totalFen = this.afterCouponPriceFen;
+            return tiers.find(t => currentFen + (t.amount + t.present) * 100 >= totalFen) || tiers[tiers.length - 1];
+        },
+
         rechargeRecommendAmount() {
-            const shortfallYuan = Math.ceil(this.balanceShortfall / 100);
-            if (shortfallYuan <= 0) return 0;
-            if (shortfallYuan <= 200) return 200;
-            if (shortfallYuan <= 300) return 300;
-            if (shortfallYuan <= 500) return 500;
-            return 1000;
+            return this.rechargeRecommendTier ? this.rechargeRecommendTier.amount : 0;
         },
 
         rechargeRecommendText() {
-            if (!this.rechargeRecommendAmount) return '充值';
-            return '充' + this.rechargeRecommendAmount + '元更省心';
+            const tier = this.rechargeRecommendTier;
+            if (!tier) return '充值';
+            const currentFen = Number(this.safeUserInfo.account_balance || 0);
+            const remainFen = currentFen + (tier.amount + tier.present) * 100 - this.afterCouponPriceFen;
+            if (tier.present > 0 && remainFen >= 0) {
+                return '充¥' + tier.amount + '送¥' + tier.present + '，付完剩¥' + this.formatMoney(remainFen);
+            }
+            if (tier.present > 0) return '充¥' + tier.amount + '送¥' + tier.present;
+            return '充' + tier.amount + '元更省心';
         },
 
         submitDisabled() {
@@ -1117,9 +1192,13 @@ export default {
         // 夜场闲时价命中时默认展开增值服务，顺手引导加购小食
         if (this.isNightOffpeak) this.addonsOpen = true;
         // 禁券开关读自 constance，直接进本页时也要确保已加载（store 内有缓存）
-        this.$store.dispatch('getConstanceInfo').catch(() => {});
+        if (this.$store && typeof this.$store.dispatch === 'function') {
+            this.$store.dispatch('getConstanceInfo').catch(() => {});
+            this.$store.dispatch('getRechargeTiers').catch(() => {});
+        }
         this.loadMyCoupons();
         this.loadMySubscriptions();
+        this.loadRecommendedRoomCards();
         this.loadRoomAddons().then(() => {
             // 从最新服务目录恢复选择，不能复用购卡前的服务价格。
             if (addonIds.length) this.selectedAddons = this.roomAddons.filter(addon => addonIds.indexOf(addon.object_id) >= 0);
@@ -1268,6 +1347,47 @@ export default {
         selectSubscriptionForSlot(slot, sub) {
             this.setSelectedSubscription(slot, sub);
             if (sub) this.syncSubscriptionSelection();
+        },
+
+        async loadRecommendedRoomCards() {
+            if (typeof AUTH.getSubscriptionCards !== 'function') return;
+            try {
+                const res = await AUTH.getSubscriptionCards(this.token || undefined);
+                if (res && res._status === 0 && Array.isArray(res.data)) {
+                    this.recommendedRoomCards = res.data;
+                }
+            } catch (e) {}
+        },
+
+        goBuyRecommendedRoomCard() {
+            const offer = this.recommendedRoomCardOffer;
+            if (!offer || !offer.card || !offer.card.object_id) {
+                this.goBuySubscription();
+                return;
+            }
+            const amount = Math.ceil(this.roomPriceFen / 100);
+            AUTH.trackEvent({
+                event: 'subscription_entry_click',
+                page_path: 'pages/order/createOrder',
+                source: 'room_checkout',
+                card_id: offer.card.object_id
+            }, this.token).catch(function() {});
+            const intent = {
+                source: 'room_checkout', targetType: 2, amount, returnToCheckout: true,
+                returnUrl: '/pages/order/createOrder',
+                returnDraft: {
+                    roomId: this.currentProduct && this.currentProduct.object_id,
+                    bookingSignature: this.getBookingSignature(),
+                    numOfPeople: this.numOfPeople,
+                    desc: this.desc,
+                    selectedAddonIds: this.selectedAddons.map(addon => addon.object_id)
+                }
+            };
+            if (typeof MALL_NAV.openCardConfirm === 'function') {
+                MALL_NAV.openCardConfirm(offer.card.object_id, intent);
+            } else {
+                MALL_NAV.openCardMall(intent);
+            }
         },
 
         goBuySubscription() {
@@ -1599,13 +1719,13 @@ export default {
 </script>
 
 <style lang="scss">
-$page-color: #F7F5F1;
-$primary: #C96B3F;
-$gold: #D99028;
-$green: #4E7754;
-$dark: #332D28;
-$gray: #8B8178;
-$light-gray: #EAE3DA;
+$page-color: #F8F6F2;
+$primary: #E05A36;
+$gold: #F2B94B;
+$green: #2D8A74;
+$dark: #221F1D;
+$gray: #7D746D;
+$light-gray: #EAE4DB;
 
 page {
     background: $page-color;
@@ -2227,6 +2347,65 @@ page {
         }
     }
 
+}
+
+.room-card-upsell {
+    margin: 6rpx 0 14rpx;
+    padding: 18rpx 20rpx;
+    border-radius: 16rpx;
+    background: linear-gradient(135deg, #FFF5EF 0%, #FFEBE0 100%);
+    border: 2rpx solid #221F1D;
+    box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14rpx;
+
+    .room-upsell-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .room-upsell-top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8rpx;
+        margin-bottom: 6rpx;
+    }
+
+    .room-upsell-badge {
+        padding: 3rpx 12rpx;
+        border-radius: 8rpx;
+        background: $primary;
+        color: #fff;
+        font-size: 20rpx;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .room-upsell-title {
+        font-size: 25rpx;
+        font-weight: 700;
+        color: $dark;
+    }
+
+    .room-upsell-desc {
+        display: block;
+        font-size: 22rpx;
+        color: #6F594E;
+        line-height: 1.45;
+    }
+
+    .room-upsell-cta {
+        flex-shrink: 0;
+        padding: 10rpx 16rpx;
+        border-radius: 12rpx;
+        background: $dark;
+        color: #fff;
+        font-size: 22rpx;
+        font-weight: 700;
+    }
 }
 
 // 备注

@@ -142,9 +142,9 @@
                         </view>
                     </view>
 
-                    <!-- 标签 -->
-                    <view class="card-tags" v-if="room.tagsArr && room.tagsArr.length">
-                        <text class="tag" v-for="tag in room.tagsArr.slice(0, 3)" :key="tag">{{ tag }}</text>
+                    <!-- 设备与场景标签 -->
+                    <view class="card-tags" v-if="room.decoratedTags && room.decoratedTags.length">
+                        <text :class="tag.className" v-for="tag in room.decoratedTags" :key="tag.text">{{ tag.text }}</text>
                     </view>
 
                     <!-- 价格和按钮 -->
@@ -318,6 +318,9 @@ export default {
             const list = this.roomList || [];
             const availCount = list.filter(r => !r.isFullyBooked).length;
             const offpeakCount = list.filter(r => !!r.offpeakDayText).length;
+            const consoleCount = list.filter(r => this.isConsoleRoom(r)).length;
+            const smallCount = list.filter(r => Number(r.seats_count) > 0 && Number(r.seats_count) <= 4).length;
+            const partyCount = list.filter(r => Number(r.seats_count) >= 5).length;
             const tabs = [
                 { key: 'all', label: '全部 ' + list.length },
                 { key: 'available', label: '可约 ' + availCount },
@@ -325,17 +328,31 @@ export default {
             if (offpeakCount > 0) {
                 tabs.push({ key: 'offpeak', label: '闲时特惠 ' + offpeakCount });
             }
+            if (consoleCount > 0 && consoleCount < list.length) {
+                tabs.push({ key: 'console', label: '主机开黑 ' + consoleCount });
+            }
+            if (smallCount > 0 && partyCount > 0) {
+                tabs.push({ key: 'small', label: '2-4人小窝' });
+                tabs.push({ key: 'party', label: '多人开黑' });
+            }
             return tabs;
         },
         visibleRoomList() {
             const list = (this.roomList || []).map(room => Object.assign({}, room, {
                 isPreferredPromo: !!this.preferredRoomId && String(room.object_id) === String(this.preferredRoomId),
+                decoratedTags: this.buildDecoratedTags(room.tagsArr),
             }));
             let filtered = list;
             if (this.roomFilter === 'available') {
                 filtered = list.filter(r => !r.isFullyBooked);
             } else if (this.roomFilter === 'offpeak') {
                 filtered = list.filter(r => !!r.offpeakDayText);
+            } else if (this.roomFilter === 'console') {
+                filtered = list.filter(r => this.isConsoleRoom(r));
+            } else if (this.roomFilter === 'small') {
+                filtered = list.filter(r => Number(r.seats_count) > 0 && Number(r.seats_count) <= 4);
+            } else if (this.roomFilter === 'party') {
+                filtered = list.filter(r => Number(r.seats_count) >= 5);
             }
             if (this.preferredRoomId) {
                 filtered = filtered.slice().sort((a, b) => (b.isPreferredPromo ? 1 : 0) - (a.isPreferredPromo ? 1 : 0));
@@ -364,6 +381,8 @@ export default {
 
     onShow() {
         this.loadGroupCreateIntent();
+        // pages.json 中预约已前移为第 2 个 tab（index 1）
+        uni.removeTabBarBadge({ index: 1, fail: function() {} });
         uni.removeTabBarBadge({ index: 2, fail: function() {} });
         const intent = uni.getStorageSync('offpeak_reserve_intent');
         if (intent) {
@@ -800,20 +819,35 @@ export default {
             return d.getFullYear() + '-' + (d.getMonth() + 1).toString().padStart(2, '0') + '-' + d.getDate().toString().padStart(2, '0');
         },
 
+        isConsoleRoom(room) {
+            if (!room) return false;
+            const hay = [room.name, room.tags, room.description].filter(Boolean).join(' ');
+            return /ps5|ps4|switch|ns|xbox|主机|游戏机|手柄|体感|投影/i.test(hay);
+        },
+
+        buildDecoratedTags(tagsArr) {
+            if (!Array.isArray(tagsArr) || !tagsArr.length) return [];
+            return tagsArr.slice(0, 4).map(t => {
+                const isGaming = /ps5|ps4|switch|ns|xbox|主机|游戏|投影|漫画|拼豆|桌游/i.test(String(t));
+                return { text: t, className: isGaming ? 'tag gaming' : 'tag' };
+            });
+        },
+
         stopPrevent() {},
     },
 };
 </script>
 
 <style lang="scss">
-$primary: #C96B3F;
-$gold: #D99028;
-$green: #4E7754;
-$red: #A65A4E;
-$dark: #332D28;
-$gray: #8B8178;
-$light-gray: #E9E3DC;
-$bg: #F7F5F1;
+$primary: #E05A36;
+$gold: #F2B94B;
+$green: #2D8A74;
+$indigo: #5663B8;
+$red: #C84B4B;
+$dark: #221F1D;
+$gray: #7D746D;
+$light-gray: #EAE4DB;
+$bg: #F8F6F2;
 $card-bg: #FFFFFF;
 
 page {
@@ -854,15 +888,16 @@ page {
     padding: 10rpx 22rpx;
     border-radius: 999rpx;
     background: #FFFFFF;
-    border: 1rpx solid #E5DDD2;
+    border: 2rpx solid #EAE4DB;
     font-size: 23rpx;
     font-weight: 600;
-    color: #7A6C5F;
+    color: #7D746D;
 
     &.active {
-        background: #FFF2EB;
-        border-color: $primary;
+        background: #FFF2EC;
+        border-color: $dark;
         color: $primary;
+        box-shadow: 2rpx 2rpx 0 rgba(34, 31, 29, 0.08);
     }
 }
 
@@ -1066,9 +1101,11 @@ page {
     border: 1rpx solid #EAE3DA;
     position: relative;
 
+    border: 2rpx solid #EAE4DB;
+
     &.is-preferred {
-        border-color: #DDA181;
-        box-shadow: 0 10rpx 26rpx rgba(201, 107, 63, 0.14);
+        border-color: $dark;
+        box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.12);
     }
 
     &:active {
@@ -1224,12 +1261,17 @@ page {
 
         .tag {
             font-size: 21rpx;
-            color: #8D4A2F;
-            background: #F7EAE3;
+            color: #A64324;
+            background: #FFF2EC;
             padding: 5rpx 14rpx;
             border-radius: 8rpx;
-            border: 1rpx solid #EBC9B7;
-            font-weight: 500;
+            border: 1rpx solid #F5CAB9;
+            font-weight: 600;
+            &.gaming {
+                color: $indigo;
+                background: #EEF0FB;
+                border-color: #CFD5F2;
+            }
         }
     }
 
@@ -1335,8 +1377,9 @@ page {
 
         &.ready {
             background: $primary;
+            border: 2rpx solid $dark;
             color: #fff;
-            box-shadow: 0 4rpx 12rpx rgba(201, 107, 63, 0.2);
+            box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.14);
         }
 
         &.disabled {

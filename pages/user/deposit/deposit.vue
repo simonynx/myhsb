@@ -1,10 +1,9 @@
 <template>
 	<view class="page-wrapper">
-		<!-- 顶部装饰 -->
-		<view class="header-deco">
-			<text class="deco-leaf">🍃</text>
-			<text class="deco-cloud">☁️</text>
-			<text class="deco-star">✨</text>
+		<!-- 支付页跳转回流提示 -->
+		<view class="payment-return-strip" v-if="fromPayment">
+			<text class="return-badge">充完即用</text>
+			<text class="return-text">{{ paymentReturnTip }}</text>
 		</view>
 
 		<!-- 余额卡片 -->
@@ -196,6 +195,14 @@
 			estimatedBalanceText() {
 				return this.formatFen(this.currentBalanceFen + this.arrivalAmount * 100);
 			},
+			paymentReturnTip() {
+				if (!this.fromPayment) return '';
+				var afterPayFen = this.currentBalanceFen + this.arrivalAmount * 100 - this.returnOrderAmountFen;
+				if (this.returnOrderAmountFen > 0 && afterPayFen >= 0) {
+					return '充值成功后自动回订单页，付完本单还剩 ¥' + this.formatFen(afterPayFen);
+				}
+				return '充值成功后自动返回刚才的订单，用余额付款';
+			},
 			selectedExtraText() {
 				var parts = [];
 				if (this.selectedTierPresent > 0) parts.push('送¥' + this.formatYuan(this.selectedTierPresent));
@@ -267,6 +274,8 @@
 				selectedTierBonus: 0,
 				selectedTierPresent: 0,
 				preferredAmount: 0,
+				fromPayment: false,
+				returnOrderAmountFen: 0,
 				depositing: false,
 				memberConfig: [],
 				defaultAmountList: [
@@ -280,6 +289,11 @@
 		onLoad(options) {
 			var amount = Number(options && options.amount || 0);
 			if (amount > 0) this.preferredAmount = amount;
+			if (options && options.from === 'payment') {
+				this.fromPayment = true;
+				var orderAmt = Number(options.order_amount || 0);
+				if (isFinite(orderAmt) && orderAmt > 0) this.returnOrderAmountFen = orderAmt;
+			}
 		},
 		onShow() {
 			if (this.token) {
@@ -445,6 +459,7 @@
 			},
 			goRechargeSuccess(amountFen, orderNumber) {
 				var presentFen = this.selectedTierPresent * 100;
+				var fromPayment = this.fromPayment;
 				var url = '/pages/pay/success/success?amount=' + amountFen
 					+ '&type=recharge'
 					+ '&present=' + presentFen
@@ -453,6 +468,17 @@
 					url += '&id=' + encodeURIComponent(orderNumber);
 				}
 				this.getUserInfo(true).catch(function() {}).then(function() {
+					if (fromPayment) {
+						uni.showToast({ title: '充值成功，返回支付', icon: 'success' });
+						setTimeout(function() {
+							uni.navigateBack({
+								fail: function() {
+									uni.redirectTo({ url: url });
+								}
+							});
+						}, 400);
+						return;
+					}
 					uni.redirectTo({ url: url });
 				});
 			},
@@ -462,7 +488,7 @@
 
 <style lang="scss">
 page {
-	background: #F7F5F1;
+	background: #F8F6F2;
 }
 .page-wrapper {
 	min-height: 100vh;
@@ -470,53 +496,43 @@ page {
 	padding-bottom: 40rpx;
 }
 
-/* ===== 顶部装饰 ===== */
-.header-deco {
-	display: none;
-}
-.deco-leaf {
-	position: absolute;
-	top: 8rpx;
-	left: 50rpx;
-	font-size: 36rpx;
-	opacity: 0.35;
-	animation: sway 4s ease-in-out infinite;
-}
-.deco-cloud {
-	position: absolute;
-	top: 6rpx;
-	right: 70rpx;
-	font-size: 32rpx;
-	opacity: 0.3;
-	animation: drift 6s ease-in-out infinite;
-}
-.deco-star {
-	position: absolute;
-	top: 12rpx;
-	left: 50%;
-	font-size: 28rpx;
-	opacity: 0.25;
-	animation: sway 5s ease-in-out infinite reverse;
+.payment-return-strip {
+	margin: 4rpx 24rpx 16rpx;
+	padding: 16rpx 22rpx;
+	border-radius: 16rpx;
+	background: #EBF7F4;
+	border: 2rpx solid #2D8A74;
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	.return-badge {
+		padding: 4rpx 12rpx;
+		border-radius: 8rpx;
+		background: #2D8A74;
+		color: #FFF;
+		font-size: 20rpx;
+		font-weight: 700;
+		flex-shrink: 0;
+	}
+	.return-text {
+		flex: 1;
+		font-size: 23rpx;
+		color: #1F5E50;
+		font-weight: 600;
+		line-height: 1.4;
+	}
 }
 
-@keyframes sway {
-	0%, 100% { transform: rotate(-6deg); }
-	50% { transform: rotate(6deg); }
-}
-@keyframes drift {
-	0%, 100% { transform: translateX(0); }
-	50% { transform: translateX(16rpx); }
-}
-
-/* ===== 余额卡片 ===== */
+/* ===== 余额卡片（基地通行证质感） ===== */
 .balance-card {
 	margin: 8rpx 24rpx 20rpx;
-	background: linear-gradient(135deg, #C96B3F, #A84E27);
+	background: linear-gradient(135deg, #272321 0%, #3E342F 100%);
+	border: 2rpx solid #221F1D;
 	border-radius: 24rpx;
 	padding: 36rpx 32rpx;
 	display: flex;
 	align-items: center;
-	box-shadow: 0 10rpx 28rpx rgba(168, 78, 39, 0.22);
+	box-shadow: 0 8rpx 0 rgba(34, 31, 29, 0.14);
 	position: relative;
 	overflow: hidden;
 
@@ -595,7 +611,7 @@ page {
 .value-amount {
 	display: flex;
 	align-items: baseline;
-	color: #B95730;
+	color: #E05A36;
 	margin-bottom: 6rpx;
 	.value-yuan {
 		font-size: 34rpx;
@@ -630,7 +646,7 @@ page {
 .side-value {
 	display: block;
 	font-size: 25rpx;
-	color: #B95730;
+	color: #E05A36;
 	font-weight: bold;
 	line-height: 1.35;
 }
@@ -685,7 +701,7 @@ page {
 		text-overflow: ellipsis;
 	}
 	.amount-num { display: block; font-size: 38rpx; font-weight: bold; color: #332D28; margin-bottom: 4rpx; }
-	.amount-arrival { display: block; font-size: 22rpx; color: #B95730; font-weight: bold; margin-bottom: 10rpx; }
+	.amount-arrival { display: block; font-size: 22rpx; color: #E05A36; font-weight: bold; margin-bottom: 10rpx; }
 	.amount-benefits {
 		display: flex;
 		flex-wrap: wrap;
@@ -699,19 +715,19 @@ page {
 		padding: 0 10rpx;
 		border-radius: 8rpx;
 		background: #FCEEE6;
-		color: #B95730;
+		color: #E05A36;
 		font-size: 20rpx;
 		font-weight: bold;
 		&.soft {
 			background: #EDF5EE;
-			color: #4E7754;
+			color: #2D8A74;
 		}
 	}
 	.popular-tag {
 		position: absolute;
 		top: -1rpx;
 		right: -1rpx;
-		background: #C96B3F;
+		background: #E05A36;
 		color: #FFF;
 		font-size: 19rpx;
 		padding: 4rpx 12rpx;
@@ -720,13 +736,13 @@ page {
 	}
 }
 .amount-item.active {
-	border-color: #C96B3F;
-	background: #FFF7F2;
-	box-shadow: 0 6rpx 16rpx rgba(201, 107, 63, 0.16);
+	border-color: #221F1D;
+	background: #FFF6F1;
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.12);
 	transform: scale(1.01);
 }
 .amount-item.popular {
-	border-color: rgba(201, 107, 63, 0.45);
+	border-color: rgba(224, 90, 54, 0.45);
 }
 
 /* ===== 支付方式 ===== */
@@ -763,7 +779,7 @@ page {
 	}
 }
 .pay-item.disabled { opacity: 0.5; }
-.pay-item.active .pay-check { background: #C96B3F; border-color: #C96B3F; }
+.pay-item.active .pay-check { background: #E05A36; border-color: #E05A36; }
 
 /* ===== 使用规则 ===== */
 .rules-section {
@@ -798,7 +814,7 @@ page {
 	bottom: 0;
 	left: 0;
 	right: 0;
-	background: linear-gradient(to top, #F7F5F1 84%, transparent);
+	background: linear-gradient(to top, #F8F6F2 84%, transparent);
 	padding-top: 36rpx;
 	padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
 }
@@ -816,7 +832,7 @@ page {
 		padding: 8rpx 0;
 		.detail-label { font-size: 25rpx; color: #8B8178; }
 		.detail-value { font-size: 27rpx; color: #332D28; font-weight: bold; }
-		.detail-value.highlight { color: #B95730; }
+		.detail-value.highlight { color: #E05A36; }
 	}
 	.selected-tip {
 		display: block;
@@ -829,13 +845,14 @@ page {
 	}
 }
 .submit-btn {
-	background: #C96B3F;
-	border-radius: 16rpx;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
+	border-radius: 18rpx;
 	padding: 26rpx;
 	text-align: center;
-	box-shadow: 0 8rpx 24rpx rgba(201, 107, 63, 0.25);
+	box-shadow: 0 6rpx 0 rgba(34, 31, 29, 0.16);
 	transition: transform 0.1s;
-	&:active { transform: scale(0.98); }
+	&:active { transform: translateY(2rpx); }
 	.btn-text { color: #FFF; font-size: 30rpx; font-weight: bold; }
 }
 .submit-btn.disabled {
@@ -846,6 +863,6 @@ page {
 	font-size: 22rpx;
 	color: #8B8178;
 	margin-top: 16rpx;
-	.terms-link { color: #B95730; }
+	.terms-link { color: #E05A36; }
 }
 </style>

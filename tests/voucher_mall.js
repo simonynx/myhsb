@@ -8,21 +8,23 @@ function load(file, globals) {
     .replace(/^import .*$/mg, '').replace('export default', 'module.exports ='), context);
   return context.module.exports;
 }
+const COUPON = load('utils/coupon.js');
 const SUBSCRIPTION = load('utils/subscription.js', { formatDate: () => '' });
 const PRESENTATION = load('utils/subscriptionPresentation.js', { SUBSCRIPTION });
 const LOYALTY = load('utils/loyaltyPresentation.js');
 const actions = [];
 const storage = {};
 const uni = { navigateTo: value => actions.push(value.url), redirectTo: value => actions.push(value.url),
-  switchTab: value => actions.push(value.url), showModal: value => actions.push(value),
+  switchTab: value => actions.push(value.url), showModal: value => actions.push(value), showToast: value => actions.push(value),
   getStorageSync: key => storage[key], setStorageSync: (key, value) => { storage[key] = value; },
   removeStorageSync: key => { delete storage[key]; } };
 const MALL_NAV = load('utils/mallNavigation.js', { uni });
 let subscriptions = () => Promise.resolve({ _status: 0, data: [] });
 let goods = () => Promise.resolve({ _status: 0, data: { goods: [] } });
-const AUTH = { getSubscriptionCards: () => subscriptions(), getGoodsList: () => goods(), trackEvent: () => Promise.resolve({}) };
+let coupons = () => Promise.resolve({ _status: 0, data: [] });
+const AUTH = { getSubscriptionCards: () => subscriptions(), getGoodsList: () => goods(), getCouponList: () => coupons(), receiveCoupon: () => Promise.resolve({ _status: 0, data: {} }), trackEvent: () => Promise.resolve({}) };
 const source = fs.readFileSync(path.join(__dirname, '../pages/voucher/voucher.vue'), 'utf8');
-const context = { module: { exports: {} }, Date, Number, SUBSCRIPTION, PRESENTATION, LOYALTY, MALL_NAV, AUTH, uni,
+const context = { module: { exports: {} }, Date, Number, COUPON, SUBSCRIPTION, PRESENTATION, LOYALTY, MALL_NAV, AUTH, uni,
   mapState: () => ({}), mapActions: () => ({}) };
 vm.runInNewContext(source.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replace(/^import .*$/mg, '').replace('export default', 'module.exports ='), context);
@@ -39,9 +41,21 @@ async function run() {
   const app = instance();
   assert.strictEqual(app.mainTabs, undefined);
   app.userInfo = { points: 200, member_level: 0 };
-  assert.strictEqual(app.featuredBenefits, undefined);
-  assert.strictEqual(app.loadGoods, undefined, 'mall no longer duplicates the points catalog request');
   assert.strictEqual(app.pointsSummary.valueText, '');
+  // Welfare hub exposes direct claimable coupons + points progress + preview goods cleanly
+  coupons = () => Promise.resolve({ _status: 0, data: [{ campaign_id: 'c1', object_id: 't1', name: '学生满减券', coupon_type: 'rebate', rules: { discount: 1000, min_amount: 5000 }, can_receive: true }] });
+  goods = () => Promise.resolve({ _status: 0, data: { goods: [
+    { object_id: 'g1', name: '加时1小时券', exchange_type: 2, goods_type: 4, points_price: 500, stock: 10, enabled: true, coupon_template_id: 'ct1' },
+    { object_id: 'g2', name: '特调冰饮', exchange_type: 1, goods_type: 2, price: 1200, stock: 5, enabled: true },
+  ] } });
+  await app.loadAll();
+  assert.strictEqual(app.claimableCoupons.length, 1);
+  assert.strictEqual(app.previewPointsGoods.length, 1);
+  assert.strictEqual(app.pointsProgress.showBar, true);
+  assert(app.pointsProgress.statusText.includes('300'));
+  assert(app.supplyPreviewText.includes('1 款'));
+  goods = () => Promise.resolve({ _status: 0, data: { goods: [] } });
+  coupons = () => Promise.resolve({ _status: 0, data: [] });
   app.goPoints(); assert.strictEqual(actions.pop(), '/pages/voucher/points');
   app.goSupply(); assert.strictEqual(actions.pop(), '/pages/voucher/supply?source=mall_secondary');
   assert.strictEqual(app.mainTab, 2);
@@ -107,10 +121,11 @@ async function run() {
   assert.strictEqual(actions.pop(), '/pages/voucher/supply?source=mall_secondary');
   app.selectInitialTab();
   assert.strictEqual(app.mainTab, 2);
-  let goodsLoads = 0;
-  goods = () => { goodsLoads++; return Promise.reject(new Error('unused request')); };
+  // Welfare goods/coupon failure must not break loadAll or cards
+  goods = () => Promise.reject(new Error('non-blocking goods error'));
+  coupons = () => Promise.reject(new Error('non-blocking coupon error'));
   await app.loadAll();
-  assert.strictEqual(goodsLoads, 0);
+  assert.strictEqual(app.subscriptionsError, '');
   const resolvers = [];
   subscriptions = () => new Promise(resolve => resolvers.push(resolve));
   const first = app.loadSubscriptionCards();

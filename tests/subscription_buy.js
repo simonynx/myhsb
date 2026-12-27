@@ -98,7 +98,7 @@ const last = array => array[array.length - 1];
   assert(!/\r/.test(source), 'keep the original LF newlines');
   assert(!/新客|每人限购|自购买日起算|isMonthlyCard|getCardSellingPoint|getRecommendationLabel/.test(source));
   assert(!/linear-gradient|#AB47BC|#7B1FA2|#5C6BC0|#3949AB/i.test(source));
-  for (const color of ['#F7F5F1', '#FFFCF7', '#3C332B', '#B95730', '#C96B3F']) assert(source.includes(color));
+  for (const color of ['#F8F6F2', '#FFFCF7', '#221F1D', '#E05A36']) assert(source.includes(color));
   assert(!/\{\{[^\n]*\{/.test(template), 'no object literals in interpolations');
   for (const binding of template.matchAll(/:(?:class|style)="([^"]*)"/g)) {
     assert(!/[\w.]\s*\(/.test(binding[1]), 'class/style may not call functions');
@@ -136,7 +136,7 @@ const last = array => array[array.length - 1];
     assert(new RegExp('\\.' + selector + '\\s*\\{[^}]*min-height:\\s*76rpx').test(source), 'tap target is at least 76rpx: ' + selector);
   }
   assert(template.includes('v-else-if="loadError"') && template.includes('@tap="fetchCards"'));
-  assert(template.includes('v-else-if="!selectedCard"') && template.includes('@tap="goMall">去商城选卡'));
+  assert(template.includes('v-else-if="!selectedCard"') && template.includes('@tap="goMall">去福利社选卡'));
   assert(template.includes('该卡包已下架或不存在') && template.includes('尚未选择卡包'));
 
   loadCards = () => Promise.resolve({ _status: 0, data: cards });

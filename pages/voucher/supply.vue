@@ -1,9 +1,9 @@
 <template>
 	<view class="supply-page">
 		<view class="heading">
-			<view class="heading-top"><text class="page-title">到店补给</text><button class="text-button" @tap="goOrders">我的订单 ›</button></view>
-			<text class="pickup-note">额外付费 · 店内领取</text>
-			<text class="muted">门票已含零食茶水，无需另购。</text>
+			<view class="heading-top"><text class="page-title">到店补给站</text><button class="text-button" @tap="goOrders">我的订单 ›</button></view>
+			<text class="pickup-note">开黑看漫馋了？下单后店内自取或送至桌位</text>
+			<text class="muted">额外付费 · 店内领取（门票已含基础免费茶水零食）</text>
 		</view>
 		<view class="account-note" v-if="signedIn && accountLoading"><text>账户更新中，购买资格待确认…</text></view>
 		<view class="account-note" v-else-if="signedIn && accountError">
@@ -20,7 +20,8 @@
 				<button :class="category.itemClass" v-for="category in categories" :key="category.value" @tap="selectCategory(category.value)">{{ category.name }} {{ category.count }}</button>
 			</view>
 			<view :class="item.itemClass" v-for="item in filteredGoods" :key="item.object_id" @tap="openGoods(item, 'card')">
-				<view :class="item.markClass" :aria-label="item.categoryText"><text>{{ item.markText }}</text></view>
+				<image v-if="item.imageUrl" :src="item.imageUrl" mode="aspectFill" class="product-photo" />
+				<view v-else :class="item.markClass" :aria-label="item.categoryText"><text class="mark-emoji">{{ item.iconEmoji }}</text></view>
 				<view class="item-content">
 					<text class="item-title">{{ item.name }}</text>
 					<text class="price">{{ item.priceText }}</text>
@@ -95,6 +96,8 @@ export default {
 			return Object.assign({}, item, {
 				categoryText: this.categoryName(goods.goods_type), limitText, levelText,
 				conditionText: [levelText, limitText].filter(Boolean).join(' · '), blockedText,
+				imageUrl: goods.image || goods.cover_image || goods.pic || '',
+				iconEmoji: { 2: '🍜', 3: '✨', 4: '🎮', 5: '🎁' }[Number(goods.goods_type)] || '🛍️',
 				markText: { 2: '食', 3: '用', 4: '玩', 5: '盒' }[Number(goods.goods_type)], markClass: 'product-mark mark-' + Number(goods.goods_type),
 				stockText: stock === 0 ? '已售罄' : stock > 0 ? '库存' + stock + '件' : '库存以详情为准',
 				purchaseStateText: stateText, purchaseActionText: item.soldOut ? '查看商品' : blocked ? '查看条件' : '查看详情',
@@ -174,36 +177,37 @@ export default {
 </script>
 
 <style scoped>
-.supply-page { min-height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 64rpx; background: #F7F5F1; color: #3C332B; }
+.supply-page { min-height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 64rpx; background: #F8F6F2; color: #221F1D; }
 .heading { padding: 0 0 24rpx; }
 .heading-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; }
-.page-title { display: block; font-size: 38rpx; font-weight: 700; }
-.muted, .stock-text, .condition-text { display: block; font-size: 24rpx; color: #786F65; line-height: 1.6; }
-.pickup-note { display: block; margin: 4rpx 0 10rpx; font-size: 26rpx; color: #B95730; line-height: 1.5; }
+.page-title { display: block; font-size: 38rpx; font-weight: 800; }
+.muted, .stock-text, .condition-text { display: block; font-size: 24rpx; color: #7D746D; line-height: 1.6; }
+.pickup-note { display: block; margin: 6rpx 0 8rpx; font-size: 26rpx; color: #E05A36; font-weight: 700; line-height: 1.5; }
 button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 76rpx; min-width: 76rpx; margin: 0; line-height: 1.4; font-size: 26rpx; border-radius: 20rpx; }
 button::after { border: none; }
-.text-button { padding: 12rpx 8rpx; background: transparent; color: #B95730; font-size: 24rpx; }
-.account-note, .guest-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; margin-bottom: 20rpx; padding: 12rpx 24rpx; background: #F2E9E0; border-radius: 20rpx; font-size: 24rpx; color: #786F65; line-height: 1.6; }
+.text-button { padding: 12rpx 8rpx; background: transparent; color: #E05A36; font-size: 24rpx; font-weight: 700; }
+.account-note, .guest-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12rpx; margin-bottom: 20rpx; padding: 12rpx 24rpx; background: #FFF2EC; border-radius: 20rpx; font-size: 24rpx; color: #7A5443; line-height: 1.6; }
 .category-pills { display: flex; flex-wrap: wrap; gap: 12rpx; margin-bottom: 24rpx; }
-.category-pill { padding: 14rpx 20rpx; background: #FFFCF7; color: #786F65; border: 1rpx solid #E9E3D9; font-size: 24rpx; }
-.category-pill.active { color: #B95730; background: #F2E9E0; border-color: #D5B7A5; }
-.supply-item, .state-card { padding: 24rpx; margin-bottom: 20rpx; background: #FFFCF7; border: 1rpx solid #E9E3D9; border-radius: 24rpx; }
-.supply-item { display: flex; align-items: flex-start; gap: 16rpx; }
-.product-mark { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 76rpx; height: 76rpx; border-radius: 20rpx; font-size: 30rpx; font-weight: 700; background: #F2E9E0; color: #8B684F; }
-.mark-2 { background: #F3E8D8; }
-.mark-3 { background: #ECE7E0; }
-.mark-4 { background: #E9ECE5; color: #64705C; }
-.mark-5 { background: #F1E4DE; color: #B95730; }
+.category-pill { padding: 14rpx 22rpx; background: #FFFCF7; color: #7D746D; border: 2rpx solid #EAE4DB; font-size: 24rpx; font-weight: 600; }
+.category-pill.active { color: #E05A36; background: #FFF2EC; border-color: #221F1D; font-weight: 700; }
+.supply-item, .state-card { padding: 24rpx; margin-bottom: 20rpx; background: #FFFCF7; border: 2rpx solid #EAE4DB; border-radius: 24rpx; }
+.supply-item { display: flex; align-items: flex-start; gap: 18rpx; }
+.product-photo { flex-shrink: 0; width: 92rpx; height: 92rpx; border-radius: 20rpx; border: 2rpx solid #EAE4DB; }
+.product-mark { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 92rpx; height: 92rpx; border-radius: 20rpx; font-size: 40rpx; font-weight: 700; background: #FFF2EC; border: 2rpx solid #EAE4DB; }
+.mark-2 { background: #FFF5E4; }
+.mark-3 { background: #EBF7F4; }
+.mark-4 { background: #EEF0FB; }
+.mark-5 { background: #FFF0EA; }
 .item-content { flex: 1; min-width: 0; }
-.item-title { display: block; font-size: 28rpx; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
-.price { display: block; margin: 8rpx 0; font-size: 30rpx; color: #B95730; font-weight: 700; }
-.state-text { display: block; margin-top: 8rpx; color: #B95730; font-size: 24rpx; line-height: 1.5; }
+.item-title { display: block; font-size: 28rpx; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
+.price { display: block; margin: 8rpx 0; font-size: 32rpx; color: #E05A36; font-weight: 800; }
+.state-text { display: block; margin-top: 8rpx; color: #E05A36; font-size: 24rpx; line-height: 1.5; }
 .condition-text { margin-top: 8rpx; }
 .supply-item > button { flex-shrink: 0; margin-top: 4rpx; font-size: 24rpx; }
 .primary-button, .secondary-button { padding: 14rpx 20rpx; }
-.primary-button { background: #B95730; color: #FFFCF7; }
-.secondary-button { background: #F2E9E0; color: #B95730; }
+.primary-button { background: #E05A36; color: #FFFCF7; font-weight: 700; }
+.secondary-button { background: #FFF2EC; color: #E05A36; font-weight: 700; }
 .unavailable { background: #F1EEE8; }
-.state-card { text-align: center; font-size: 26rpx; color: #786F65; padding: 40rpx 24rpx; }
+.state-card { text-align: center; font-size: 26rpx; color: #7D746D; padding: 40rpx 24rpx; }
 .state-card button { display: inline-flex; margin-top: 20rpx; }
 </style>

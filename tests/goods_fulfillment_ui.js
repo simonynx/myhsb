@@ -537,7 +537,7 @@ function reset() { Object.values(calls).forEach(list => { list.length = 0; }); }
   assert(!detailText.includes('现金需全额支付'));
   assert(!detailText.includes('兑换后30天内有效'));
   assert(!detailText.includes('sky-header') && !detailText.includes('goods-emoji'));
-  assert(!/<image\b/.test(detailText.split('</template>')[0]), 'no invented product pictures');
+  assert(!/<image(?![^>]*v-if="goodsImageUrl")\b/.test(detailText.split('</template>')[0]), 'no invented product pictures without real goodsImageUrl');
   assert(successText.includes('查看积分福利'));
   for (const source of [detailText, successText]) {
     const css = source.split('<style')[1];

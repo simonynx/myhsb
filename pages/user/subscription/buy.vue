@@ -25,8 +25,8 @@
 
 			<view v-else-if="!selectedCard" class="empty-state">
 				<text class="state-title">{{ preferredCardId ? '该卡包已下架或不存在' : '尚未选择卡包' }}</text>
-				<text class="state-desc">请前往商城选择当前可购买的卡包</text>
-				<view class="retry-btn" @tap="goMall">去商城选卡</view>
+				<text class="state-desc">请前往福利社选择当前可购买的卡包</text>
+				<view class="retry-btn" @tap="goMall">去福利社选卡</view>
 			</view>
 
 			<view v-else>
@@ -143,7 +143,7 @@ export default {
 			return this.buildCardView(this.selectedCard);
 		},
 		sectionSummary() {
-			if (!this.selectedCard) return '请从商城选卡后确认购买';
+			if (!this.selectedCard) return '请从福利社选卡后确认购买';
 			if (this.getCardTargetType(this.selectedCard) === 2) return '按小时抵房费，留意入场费与闲时限制';
 			return '大厅按人次扣减，持卡账号替同行下单';
 		},
@@ -572,7 +572,7 @@ export default {
 </script>
 
 <style lang="scss">
-page { background: #F7F5F1; color: #3C332B; }
+page { background: #F8F6F2; color: #221F1D; }
 .page-wrapper { min-height: 100vh; padding: 12rpx 0 40rpx; }
 .balance-card {
 	margin: 0 24rpx 16rpx;
@@ -582,36 +582,37 @@ page { background: #F7F5F1; color: #3C332B; }
 	gap: 16rpx;
 	.balance-label { font-size: 30rpx; font-weight: bold; }
 	.balance-right { min-height: 76rpx; padding: 0 12rpx; display: flex; align-items: center; box-sizing: border-box; }
-	.my-cards-btn { font-size: 26rpx; color: #B95730; white-space: nowrap; }
+	.my-cards-btn { font-size: 26rpx; color: #E05A36; font-weight: 600; white-space: nowrap; }
 }
-.section { margin: 0 24rpx 20rpx; background: #FFFCF7; border: 1rpx solid #E5DDD2; border-radius: 18rpx; padding: 22rpx; box-sizing: border-box; }
+.section { margin: 0 24rpx 20rpx; background: #FFFCF7; border: 2rpx solid #EAE4DB; border-radius: 20rpx; padding: 22rpx; box-sizing: border-box; }
 .section-header { margin-bottom: 16rpx; }
-.section-subtitle { display: block; font-size: 24rpx; line-height: 1.5; color: #796B5F; }
-.loading-state, .error-state, .empty-state { padding: 64rpx 12rpx; text-align: center; font-size: 26rpx; color: #796B5F; }
-.state-title { display: block; color: #3C332B; font-weight: bold; }
+.section-subtitle { display: block; font-size: 24rpx; line-height: 1.5; color: #7D746D; }
+.loading-state, .error-state, .empty-state { padding: 64rpx 12rpx; text-align: center; font-size: 26rpx; color: #7D746D; }
+.state-title { display: block; color: #221F1D; font-weight: bold; }
 .state-desc { display: block; margin-top: 12rpx; font-size: 24rpx; line-height: 1.5; }
-.retry-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 76rpx; box-sizing: border-box; margin-top: 24rpx; padding: 16rpx 32rpx; border: 1rpx solid #B95730; border-radius: 12rpx; color: #B95730; background: #FFFCF7; }
+.retry-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 76rpx; box-sizing: border-box; margin-top: 24rpx; padding: 16rpx 32rpx; border: 2rpx solid #221F1D; border-radius: 14rpx; color: #E05A36; background: #FFFCF7; font-weight: 700; }
 .card-item {
 	position: relative;
-	border: 2rpx solid #E5DDD2;
-	border-radius: 16rpx;
-	padding: 56rpx 22rpx 0;
+	border: 2rpx solid #221F1D;
+	border-radius: 18rpx;
+	padding: 58rpx 22rpx 0;
 	box-sizing: border-box;
-	&.hall { background: #FCF3E3; }
-	&.room { background: #EEE8DE; }
-	&.active { border-color: #B95730; box-shadow: 0 4rpx 16rpx rgba(185, 87, 48, 0.1); }
-	&.unavailable { border-style: dashed; background: #F1EDE7; }
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08);
+	&.hall { background: #FFF8F2; }
+	&.room { background: #F4F5FB; }
+	&.active { border-color: #221F1D; }
+	&.unavailable { border-style: dashed; border-color: #BDB5AD; background: #F1EEEA; box-shadow: none; }
 }
 .card-tag {
 	position: absolute;
 	top: 0;
 	left: 0;
 	font-size: 24rpx;
-	padding: 6rpx 16rpx;
-	border-radius: 14rpx 0 12rpx 0;
+	padding: 6rpx 18rpx;
+	border-radius: 15rpx 0 14rpx 0;
 	font-weight: bold;
-	&.hall { background: #EFE0C8; color: #72543B; }
-	&.room { background: #D9CBB9; color: #58483A; }
+	&.hall { background: #E05A36; color: #FFFCF7; }
+	&.room { background: #5663B8; color: #FFFCF7; }
 }
 .card-name { display: block; font-size: 34rpx; font-weight: bold; line-height: 1.4; overflow-wrap: anywhere; }
 .card-prices {
@@ -620,29 +621,29 @@ page { background: #F7F5F1; color: #3C332B; }
 	flex-wrap: wrap;
 	gap: 8rpx;
 	margin: 12rpx 0;
-	.price-symbol { font-size: 28rpx; color: #B95730; font-weight: bold; }
-	.price-val { font-size: 52rpx; color: #B95730; font-weight: bold; line-height: 1.2; }
-	.orig-price { margin-left: 8rpx; font-size: 24rpx; color: #796B5F; text-decoration: line-through; }
+	.price-symbol { font-size: 28rpx; color: #E05A36; font-weight: bold; }
+	.price-val { font-size: 52rpx; color: #E05A36; font-weight: bold; line-height: 1.2; }
+	.orig-price { margin-left: 8rpx; font-size: 24rpx; color: #7D746D; text-decoration: line-through; }
 }
 .card-quota { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16rpx; }
-.quota-text { font-size: 30rpx; font-weight: bold; }
-.validity-text { padding-left: 16rpx; border-left: 1rpx solid #CDBDA8; font-size: 26rpx; }
-.activation-text { display: block; margin: 8rpx 0 18rpx; font-size: 24rpx; line-height: 1.5; color: #796B5F; }
-.important-rules { border-top: 1rpx solid #DED2C3; padding-top: 10rpx; }
-.restriction-text { display: block; margin-top: 8rpx; font-size: 24rpx; font-weight: bold; line-height: 1.55; }
+.quota-text { font-size: 30rpx; font-weight: bold; color: #221F1D; }
+.validity-text { padding-left: 16rpx; border-left: 2rpx solid #D5CCC1; font-size: 26rpx; color: #4C443E; }
+.activation-text { display: block; margin: 8rpx 0 18rpx; font-size: 24rpx; line-height: 1.5; color: #7D746D; }
+.important-rules { border-top: 1rpx solid #E5DDD2; padding-top: 10rpx; }
+.restriction-text { display: block; margin-top: 8rpx; font-size: 24rpx; font-weight: bold; line-height: 1.55; color: #221F1D; }
 .rule-text { display: block; margin-top: 8rpx; font-size: 24rpx; line-height: 1.55; overflow-wrap: anywhere; }
-.purchase-rule { display: block; margin-top: 10rpx; font-size: 24rpx; color: #B95730; font-weight: bold; line-height: 1.5; }
-.details-toggle { display: flex; align-items: center; justify-content: space-between; min-height: 76rpx; box-sizing: border-box; margin-top: 16rpx; border-top: 1rpx solid #DED2C3; font-size: 24rpx; color: #B95730; }
-.card-details { padding: 0 0 20rpx; border-top: 1rpx dashed #D9CBB9; color: #796B5F; }
+.purchase-rule { display: block; margin-top: 10rpx; font-size: 24rpx; color: #E05A36; font-weight: bold; line-height: 1.5; }
+.details-toggle { display: flex; align-items: center; justify-content: space-between; min-height: 76rpx; box-sizing: border-box; margin-top: 16rpx; border-top: 1rpx solid #E5DDD2; font-size: 24rpx; color: #E05A36; font-weight: 600; }
+.card-details { padding: 0 0 20rpx; border-top: 1rpx dashed #D9CFC4; color: #6E655E; }
 .pay-item {
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
 	.pay-icon { width: 44rpx; height: 44rpx; flex-shrink: 0; }
 	.pay-name-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-	.pay-name { font-size: 28rpx; }
-	.pay-desc { margin-top: 6rpx; font-size: 24rpx; line-height: 1.5; color: #796B5F; }
-	.pay-check { width: 36rpx; height: 36rpx; flex-shrink: 0; border-radius: 50%; background: #B95730; display: flex; align-items: center; justify-content: center; }
+	.pay-name { font-size: 28rpx; font-weight: 600; }
+	.pay-desc { margin-top: 6rpx; font-size: 24rpx; line-height: 1.5; color: #7D746D; }
+	.pay-check { width: 36rpx; height: 36rpx; flex-shrink: 0; border-radius: 50%; background: #2D8A74; display: flex; align-items: center; justify-content: center; }
 	.check-icon { color: #FFFCF7; font-size: 24rpx; font-weight: bold; }
 }
 .bottom-area {
@@ -651,7 +652,7 @@ page { background: #F7F5F1; color: #3C332B; }
 	left: 0;
 	right: 0;
 	background: #FFFCF7;
-	border-top: 1rpx solid #E5DDD2;
+	border-top: 1rpx solid #EAE4DB;
 	padding: 22rpx 28rpx;
 	padding-bottom: calc(22rpx + env(safe-area-inset-bottom));
 	display: flex;
@@ -666,10 +667,10 @@ page { background: #F7F5F1; color: #3C332B; }
 	min-width: 0;
 	.sum-main { display: flex; flex-wrap: wrap; align-items: baseline; }
 	.sum-label { font-size: 24rpx; margin-right: 8rpx; }
-	.sum-symbol { font-size: 26rpx; color: #B95730; font-weight: bold; }
-	.sum-price { font-size: 42rpx; color: #B95730; font-weight: bold; }
+	.sum-symbol { font-size: 26rpx; color: #E05A36; font-weight: bold; }
+	.sum-price { font-size: 42rpx; color: #E05A36; font-weight: bold; }
 }
-.submit-btn { min-height: 76rpx; display: flex; align-items: center; justify-content: center; background: #C96B3F; color: #FFFCF7; padding: 20rpx 30rpx; border-radius: 12rpx; max-width: 46%; box-sizing: border-box; text-align: center; }
+.submit-btn { min-height: 76rpx; display: flex; align-items: center; justify-content: center; background: #E05A36; color: #FFFCF7; border: 2rpx solid #221F1D; box-shadow: 0 5rpx 0 rgba(34, 31, 29, 0.16); padding: 20rpx 32rpx; border-radius: 16rpx; max-width: 46%; box-sizing: border-box; text-align: center; }
 .btn-text { font-size: 28rpx; font-weight: bold; }
-.submit-btn.disabled { opacity: 0.6; }
+.submit-btn.disabled { opacity: 0.6; box-shadow: none; }
 </style>

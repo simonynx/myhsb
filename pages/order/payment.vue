@@ -201,11 +201,22 @@
                         </view>
                     </view>
                     <switch
-                        color="#4E7754"
+                        color="#2D8A74"
                         :checked="useBalance"
                         :disabled="!canToggleBalance"
                         @change="onBalanceChange"
                     />
+                </view>
+                <!-- 支付临门一脚：余额不足时直接展示充赠并自动回流 -->
+                <view class="deposit-nudge-card" v-if="paymentDepositOffer" @click="goRechargeFromPayment">
+                    <view class="deposit-nudge-main">
+                        <view class="deposit-nudge-top">
+                            <text class="deposit-nudge-badge">{{ paymentDepositOffer.badgeText }}</text>
+                            <text class="deposit-nudge-title">{{ paymentDepositOffer.title }}</text>
+                        </view>
+                        <text class="deposit-nudge-sub">{{ paymentDepositOffer.subText }}</text>
+                    </view>
+                    <text class="deposit-nudge-cta">去充值 ›</text>
                 </view>
             </view>
 
@@ -285,11 +296,12 @@ export default {
             updatingCoupon: false,
             pointsInput: '',
             useBalance: true,
+            returningFromDeposit: false,
         };
     },
 
     computed: {
-        ...mapState(['hasLogin', 'userInfo', 'token']),
+        ...mapState(['hasLogin', 'userInfo', 'token', 'rechargeTiers']),
         safeUserInfo() {
             return this.userInfo || { account_balance: 0 };
         },
@@ -401,6 +413,51 @@ export default {
 
         balanceShortfall() {
             return this.channelPayAmount;
+        },
+
+        paymentDepositOffer() {
+            if (!this.order || this.overtime || !this.balanceEligible) return null;
+            if (this.balanceLocked || this.order.payment_started) return null;
+            if (this.channelPayAmount <= 0 || this.orderTotalAmount < 5000) return null;
+            const rawTiers = Array.isArray(this.rechargeTiers) && this.rechargeTiers.length > 0
+                ? this.rechargeTiers
+                : [
+                    { amount: 200, present: 20, bonus: 0 },
+                    { amount: 300, present: 50, bonus: 100 },
+                    { amount: 500, present: 90, bonus: 300 },
+                    { amount: 1000, present: 200, bonus: 1000 },
+                ];
+            const tiers = rawTiers
+                .map(t => ({
+                    amount: Number(t.amount) || 0,
+                    present: Number(t.present) || 0,
+                    bonus: Number(t.bonus) || 0,
+                }))
+                .filter(t => t.amount > 0)
+                .sort((a, b) => a.amount - b.amount);
+            if (!tiers.length) return null;
+            const currentFen = this.availableBalance;
+            const totalFen = this.orderTotalAmount;
+            const chosen = tiers.find(t => currentFen + (t.amount + t.present) * 100 >= totalFen) || tiers[0];
+            const arrivalFen = (chosen.amount + chosen.present) * 100;
+            const remainAfterFen = currentFen + arrivalFen - totalFen;
+            const arrivalYuan = chosen.amount + chosen.present;
+            const extraParts = [];
+            if (chosen.present > 0) extraParts.push('送¥' + chosen.present);
+            if (chosen.bonus > 0) extraParts.push('+' + chosen.bonus + '积分');
+            const badgeText = extraParts.length ? extraParts[0] : '余额更省心';
+            const title = chosen.present > 0
+                ? '充 ¥' + chosen.amount + ' 到账 ¥' + arrivalYuan
+                : '充值 ¥' + chosen.amount + ' 用余额付本单';
+            const subText = remainAfterFen >= 0
+                ? '充完自动回本页，付完还剩 ¥' + this.formatMoney(remainAfterFen) + ' 下次直接用'
+                : '充完自动回本页抵扣，省去反复付款';
+            return {
+                amount: chosen.amount,
+                badgeText,
+                title,
+                subText,
+            };
         },
 
         balanceDeductText() {
@@ -760,6 +817,16 @@ export default {
     },
 
     onShow() {
+        if (this.returningFromDeposit && this.token) {
+            this.returningFromDeposit = false;
+            this.getUserInfo(true).then(() => {
+                this.$nextTick(() => {
+                    if (!(this.order && this.order.payment_started) && !this.balanceLocked) {
+                        this.useBalance = this.canUseBalance;
+                    }
+                });
+            }).catch(function() {});
+        }
         if (this.canEditOfflineCoupon && this.token && this.couponsLoaded) {
             this.loadMyCoupons();
         }
@@ -851,6 +918,9 @@ export default {
                         }
                     });
                 }).catch(function() {});
+            }
+            if (this.token && (!this.rechargeTiers || !this.rechargeTiers.length) && this.$store && typeof this.$store.dispatch === 'function') {
+                this.$store.dispatch('getRechargeTiers').catch(function() {});
             }
             this.startCountdown();
             if (this.canEditOfflineCoupon) {
@@ -1130,6 +1200,22 @@ export default {
             uni.navigateTo({ url: '/pages/my/coupons/coupons?tab=available' });
         },
 
+        goRechargeFromPayment() {
+            const offer = this.paymentDepositOffer;
+            const amount = offer ? offer.amount : 200;
+            this.returningFromDeposit = true;
+            AUTH.trackEvent({
+                event: 'payment_deposit_nudge_click',
+                page_path: 'pages/order/payment',
+                order_number: this.order && this.order.order_number,
+                recommend_amount: amount,
+                order_amount: this.orderTotalAmount,
+            }, this.token).catch(function() {});
+            uni.navigateTo({
+                url: '/pages/user/deposit/deposit?amount=' + amount + '&from=payment&order_amount=' + this.orderTotalAmount,
+            });
+        },
+
         startCountdown() {
             if (!(this.order && this.order.end_time)) return;
             const endTimeMs = this.order.end_time * 1000;
@@ -1339,15 +1425,15 @@ export default {
 </script>
 
 <style lang="scss">
-$primary: #C96B3F;
-$primary-deep: #B65E3D;
-$sage: #4E7754;
-$gold: #D99028;
+$primary: #E05A36;
+$primary-deep: #C24524;
+$sage: #2D8A74;
+$gold: #F2B94B;
 $wechat: #07C160;
-$dark: #332D28;
-$gray: #8B8178;
-$light-gray: #EAE5DF;
-$bg: #F7F5F1;
+$dark: #221F1D;
+$gray: #7D746D;
+$light-gray: #EAE4DB;
+$bg: #F8F6F2;
 
 page {
     background: $bg;
@@ -1985,14 +2071,75 @@ page {
         height: 82rpx;
         background: $primary;
         color: #fff;
-        border-radius: 14rpx;
+        border-radius: 16rpx;
+        border: 2rpx solid $dark;
+        box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 28rpx;
         font-weight: bold;
 
-        &.disabled { background: #CCC5BE; }
+        &.disabled { background: #CCC5BE; border-color: #B5ADA5; box-shadow: none; }
+    }
+}
+
+.deposit-nudge-card {
+    margin-top: 8rpx;
+    padding: 20rpx 22rpx;
+    border-radius: 16rpx;
+    background: linear-gradient(135deg, #FFF5EF 0%, #FFEBE0 100%);
+    border: 2rpx solid #221F1D;
+    box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+
+    .deposit-nudge-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .deposit-nudge-top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10rpx;
+        margin-bottom: 6rpx;
+    }
+
+    .deposit-nudge-badge {
+        padding: 3rpx 12rpx;
+        border-radius: 8rpx;
+        background: $primary;
+        color: #fff;
+        font-size: 20rpx;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .deposit-nudge-title {
+        font-size: 26rpx;
+        font-weight: 700;
+        color: $dark;
+    }
+
+    .deposit-nudge-sub {
+        display: block;
+        font-size: 22rpx;
+        color: #6F594E;
+        line-height: 1.45;
+    }
+
+    .deposit-nudge-cta {
+        flex-shrink: 0;
+        padding: 10rpx 18rpx;
+        border-radius: 12rpx;
+        background: $dark;
+        color: #fff;
+        font-size: 22rpx;
+        font-weight: 700;
     }
 }
 

@@ -43,7 +43,7 @@
 			<button class="secondary-button" @tap="loadCoupons">刷新看看</button>
 		</view>
 
-		<button class="mall-link" @tap="goMall">去商城逛逛 ›</button>
+		<button class="mall-link" @tap="goMall">去福利社逛逛 ›</button>
 	</view>
 </template>
 
@@ -277,33 +277,33 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.claim-page { min-height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 48rpx; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); background: #F7F5F1; color: #332D28; }
+.claim-page { min-height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 48rpx; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); background: #F8F6F2; color: #221F1D; }
 .intro-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12rpx; }
-.intro-text { font-size: 23rpx; line-height: 1.6; color: #746A62; }
-.wallet-link { padding: 14rpx 0; color: #9A4A26; font-size: 25rpx; font-weight: 600; }
+.intro-text { font-size: 23rpx; line-height: 1.6; color: #7D746D; }
+.wallet-link { padding: 14rpx 0; color: #E05A36; font-size: 25rpx; font-weight: 700; }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 26rpx 0 18rpx; }
-.section-title { font-size: 29rpx; font-weight: 700; }
-.section-count { font-size: 22rpx; color: #85776B; }
-.coupon-list { display: flex; flex-direction: column; gap: 16rpx; }
-.coupon-card { display: flex; border: 1rpx solid #E7DFD5; border-radius: 18rpx; overflow: hidden; background: #FFFCF7; }
-.value-panel { width: 188rpx; flex-shrink: 0; box-sizing: border-box; padding: 24rpx 12rpx; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #F3E7D9; border-right: 1rpx dashed #DBC8B4; }
-.coupon-value { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; color: #A6512D; }
-.value-prefix { font-size: 24rpx; margin-right: 3rpx; }
+.section-title { font-size: 29rpx; font-weight: 800; }
+.section-count { font-size: 22rpx; color: #7D746D; }
+.coupon-list { display: flex; flex-direction: column; gap: 18rpx; }
+.coupon-card { display: flex; border: 2rpx solid #221F1D; border-radius: 20rpx; overflow: hidden; background: #FFFCF7; box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.08); }
+.value-panel { width: 188rpx; flex-shrink: 0; box-sizing: border-box; padding: 24rpx 12rpx; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #FFF2EC; border-right: 2rpx dashed #EAB6A3; }
+.coupon-value { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; color: #E05A36; }
+.value-prefix { font-size: 24rpx; margin-right: 3rpx; font-weight: 700; }
 .value-number { font-size: 38rpx; font-weight: 800; overflow-wrap: anywhere; text-align: center; }
-.value-caption { margin-top: 8rpx; font-size: 21rpx; line-height: 1.5; color: #82634A; text-align: center; }
+.value-caption { margin-top: 8rpx; font-size: 21rpx; line-height: 1.5; color: #8A5440; text-align: center; }
 .coupon-body { flex: 1; min-width: 0; padding: 20rpx; }
 .coupon-name { display: block; font-size: 28rpx; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
-.coupon-detail { display: block; margin-top: 6rpx; font-size: 22rpx; line-height: 1.5; color: #746A62; }
-.coupon-meta { display: block; margin-top: 10rpx; font-size: 22rpx; line-height: 1.5; color: #746A62; }
+.coupon-detail { display: block; margin-top: 6rpx; font-size: 22rpx; line-height: 1.5; color: #7D746D; }
+.coupon-meta { display: block; margin-top: 10rpx; font-size: 22rpx; line-height: 1.5; color: #7D746D; }
 .coupon-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx; }
-.coupon-limit { flex: 1; min-width: 100rpx; font-size: 21rpx; line-height: 1.5; color: #85776B; }
-.claim-button { flex-shrink: 0; margin: 0 0 0 auto; padding: 0 22rpx; min-width: 120rpx; height: 68rpx; line-height: 68rpx; border-radius: 12rpx; background: #B95730; color: #FFF; font-size: 24rpx; font-weight: 600; }
+.coupon-limit { flex: 1; min-width: 100rpx; font-size: 21rpx; line-height: 1.5; color: #7D746D; }
+.claim-button { flex-shrink: 0; margin: 0 0 0 auto; padding: 0 24rpx; min-width: 120rpx; height: 68rpx; line-height: 68rpx; border-radius: 14rpx; background: #E05A36; color: #FFF; font-size: 24rpx; font-weight: 700; }
 .claim-button[disabled] { background: #E4DDD5; color: #84796E; }
 button::after { border: none; }
-.state-box { padding: 64rpx 28rpx; border: 1rpx solid #E7DFD5; border-radius: 18rpx; background: #FFFCF7; text-align: center; }
-.state-title { display: block; font-size: 27rpx; line-height: 1.6; color: #62554A; }
-.state-detail { display: block; margin-top: 12rpx; font-size: 23rpx; line-height: 1.6; color: #85776B; }
-.secondary-button { display: inline-block; margin: 24rpx 0 0; padding: 0 28rpx; height: 76rpx; line-height: 76rpx; border-radius: 12rpx; background: #F3E7D9; color: #9A4A26; font-size: 25rpx; }
-.mall-link { margin: 30rpx auto 0; padding: 0 26rpx; width: auto; background: transparent; color: #9A4A26; font-size: 25rpx; line-height: 88rpx; }
+.state-box { padding: 64rpx 28rpx; border: 2rpx solid #EAE4DB; border-radius: 20rpx; background: #FFFCF7; text-align: center; }
+.state-title { display: block; font-size: 27rpx; line-height: 1.6; color: #221F1D; font-weight: 600; }
+.state-detail { display: block; margin-top: 12rpx; font-size: 23rpx; line-height: 1.6; color: #7D746D; }
+.secondary-button { display: inline-block; margin: 24rpx 0 0; padding: 0 28rpx; height: 76rpx; line-height: 76rpx; border-radius: 14rpx; background: #FFF2EC; color: #E05A36; font-size: 25rpx; font-weight: 700; }
+.mall-link { margin: 30rpx auto 0; padding: 0 26rpx; width: auto; background: transparent; color: #E05A36; font-size: 25rpx; font-weight: 600; line-height: 88rpx; }
 @media screen and (max-width: 360px) { .value-panel { width: 160rpx; } .value-number { font-size: 34rpx; } .coupon-body { padding: 18rpx; } }
 </style>

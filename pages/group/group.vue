@@ -2,10 +2,10 @@
     <view class="container">
         <!-- 顶部导航 -->
         <view class="header">
-            <text class="header-emblem">组</text>
+            <text class="header-emblem">🎮</text>
             <view class="header-copy">
-                <text class="header-title">找人一起玩</text>
-                <text class="header-sub">缺人开局、约朋友拼一桌</text>
+                <text class="header-title">找搭子开黑</text>
+                <text class="header-sub">一个人也不尴尬 · 缺队友来凑一桌</text>
             </view>
         </view>
 
@@ -751,11 +751,11 @@ export default {
 </script>
 
 <style lang="scss">
-$primary: #C96B3F;
-$green: #4E7754;
-$gray: #8B8178;
-$dark: #332D28;
-$cream: #F7F5F1;
+$primary: #E05A36;
+$green: #2D8A74;
+$gray: #7D746D;
+$dark: #221F1D;
+$cream: #F8F6F2;
 
 .container {
     min-height: 100vh;
@@ -766,20 +766,20 @@ $cream: #F7F5F1;
 
 // 顶部导航
 .header {
-    background: #355C43;
+    background: #2D8A74;
     padding: calc(var(--status-bar-height, 44px) + 24rpx) 30rpx 30rpx;
     display: flex;
     align-items: center;
     gap: 18rpx;
 
     .header-emblem {
-        width: 64rpx;
-        height: 64rpx;
-        border-radius: 14rpx;
-        background: rgba(255, 255, 255, 0.14);
-        border: 1rpx solid rgba(255, 255, 255, 0.24);
-        color: #F3C29E;
-        font-size: 28rpx;
+        width: 68rpx;
+        height: 68rpx;
+        border-radius: 16rpx;
+        background: rgba(255, 255, 255, 0.16);
+        border: 2rpx solid rgba(255, 255, 255, 0.28);
+        color: #FFF;
+        font-size: 34rpx;
         font-weight: bold;
         display: flex;
         align-items: center;

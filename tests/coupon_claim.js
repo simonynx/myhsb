@@ -397,7 +397,7 @@ async function run() {
   assert(template.includes('v-else-if="couponsError"'));
   assert(template.includes('重新加载'));
   assert(template.includes('暂无新的可领优惠券'));
-  assert(template.includes('去商城逛逛'));
+  assert(template.includes('去福利社逛逛'));
   assert(template.includes('我的优惠券'));
   assert(!/custom-nav|uni-nav-bar|goods-grid|subscription-list|main-tabs/.test(template), 'standalone claim UI only, native nav');
   console.log('Coupon claim: real page/helper/API, anonymous browsing, login gates, coupon types/limits, success routes, errors/retry, dedupe and stale/unload guards passed');

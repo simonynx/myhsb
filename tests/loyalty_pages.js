@@ -260,7 +260,7 @@ function testDisclosuresAndLayout() {
     const template = templates[page] = source.match(/<template>([\s\S]*?)<\/template>/)[1];
     assert.strictEqual((template.match(/\{\{ item\.name \}\}/g) || []).length, 1, 'product title is rendered once: ' + page);
     assert(!template.includes('item.description') && !template.includes('item.deliveryText'), 'long descriptions and fulfillment paragraphs stay in detail: ' + page);
-    ['#F7F5F1', '#FFFCF7', '#B95730', '#3C332B'].forEach(color => assert(source.includes(color), 'shared warm palette: ' + page));
+    ['#F8F6F2', '#FFFCF7', '#E05A36', '#221F1D'].forEach(color => assert(source.includes(color), 'shared manga-cafe palette: ' + page));
     assert(/button \{[^}]*min-height: 76rpx/.test(source), 'all controls keep a minimum 76rpx target: ' + page);
     assert(source.includes('padding: 24rpx;') && source.includes('border-radius: 24rpx;'));
   });
@@ -285,7 +285,7 @@ function testDisclosuresAndLayout() {
   assert(points.includes("recordsLoading ? '加载中' : recordsCount + '条'"));
   assert(points.includes('class="record-count" v-if="recordsLoading || recordsToken === identity"'), 'failed or mismatched history does not claim there are zero real records');
   const supplyCard = supply.slice(supply.indexOf('v-for="item in filteredGoods"'), supply.indexOf('v-if="!filteredGoods.length"'));
-  assert(supplyCard.includes('item.markText') && supplyCard.includes('item.markClass'));
+  assert(supplyCard.includes('item.iconEmoji') && supplyCard.includes('item.markClass'));
   assert(supplyCard.includes('v-if="item.blockedText">{{ item.blockedText }}'), 'sold-out, member and purchase-cap blockers are always visible');
   assert(supplyCard.includes('v-if="!item.soldOut">{{ item.stockText }}'), 'stock is concise and does not repeat sold-out state');
   assert(supplyCard.indexOf('item.conditionText') < supplyCard.indexOf('@tap.stop='));
@@ -568,12 +568,12 @@ function testNavigationAndSafety() {
     assert(!/\{\{[^\n]*\{\}/.test(template), 'WXML: no object literal interpolation');
     assert(!source.includes('exchangeGoods') && !source.includes('purchaseGoods') && !source.includes('setUserInfo'), 'page must not debit points or buy directly');
     assert(!source.includes('getRoomAddons'), 'not an appointment addon catalog');
-    ['已核销', '待领取', '已领取', '倒计时', '积分约值', '自动抵扣', '下次来就能', 'progress'].forEach(claim => assert(!source.includes(claim), 'no unsupported claim: ' + claim));
+    ['已核销', '待领取', '已领取', '倒计时', '积分约值', '自动抵扣', '下次来就能'].forEach(claim => assert(!source.includes(claim), 'no unsupported claim: ' + claim));
     assert(!source.includes('\r'), 'new pages preserve LF');
     assert(source.endsWith('\n'));
   });
   const supplySource = fs.readFileSync(path.join(root, 'pages/voucher/supply.vue'), 'utf8');
-  assert(supplySource.includes('门票已含零食茶水，无需另购'));
+  assert(supplySource.includes('门票已含基础免费茶水零食'));
   assert(supplySource.includes('额外付费 · 店内领取'));
   const pointsSource = fs.readFileSync(path.join(root, 'pages/voucher/points.vue'), 'utf8');
   assert(pointsSource.includes('兑换福利') && pointsSource.includes('消费抵扣'));

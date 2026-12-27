@@ -524,7 +524,9 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   const pageStyle = rel => pagesJson.pages.find(x => x.path === rel).style;
   assert.strictEqual(pageStyle('pages/tabBar/appoint/appoint').navigationBarTextStyle, 'black', 'appoint white header must use black status bar text');
   assert.strictEqual(pageStyle('pages/user/user').navigationBarTextStyle, 'black', 'user white header must use black status bar text');
-  assert.strictEqual(pageStyle('pages/group/group').navigationBarBackgroundColor, '#355C43', 'group nav bg must match dark green header');
+  assert.strictEqual(pageStyle('pages/group/group').navigationBarBackgroundColor, '#2D8A74', 'group nav bg must match gaming mint header');
+  assert.deepStrictEqual(pagesJson.tabBar.list.map(t => t.text), ['首页', '预约', '组局', '福利', '我的']);
+  assert.strictEqual(pagesJson.tabBar.selectedColor, '#E05A36');
   const manifestRaw = fs.readFileSync(path.join(root, 'manifest.json'), 'utf8');
   assert(!manifestRaw.includes('演示定位能力'), 'manifest.json must not retain demo permission description');
 
@@ -547,7 +549,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   assert.strictEqual(ptVm.timeViews[1].statusLabel, '可约');
   assert.strictEqual(ptVm.timeViews[2].isOffpeak, false, 'disabled offpeak slot must not show offpeak promo');
 
-  // appoint.vue filter tabs + preferredRoomId promo pin
+  // appoint.vue filter tabs + device/scene filters + preferredRoomId promo pin
   const appointComp = loadModule('pages/tabBar/appoint/appoint.vue', {
     uni: uniMock, AUTH: {}, OFFPEAK, times: {}, BookingPrice: {},
     mapState: () => ({}), mapActions: () => ({}),
@@ -555,17 +557,75 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   const apVm = makeVm(appointComp, {
     preferredRoomId: 'r2',
     roomList: [
-      { object_id: 'r1', name: '一房', isFullyBooked: true, offpeakDayText: false },
-      { object_id: 'r2', name: '二房', isFullyBooked: false, offpeakDayText: true },
-      { object_id: 'r3', name: '三房', isFullyBooked: false, offpeakDayText: false },
+      { object_id: 'r1', name: 'PS5小窝', seats_count: 4, tags: 'PS5$安静', tagsArr: ['PS5', '安静'], isFullyBooked: true, offpeakDayText: false },
+      { object_id: 'r2', name: 'Switch开黑房', seats_count: 6, tags: 'Switch$投影', tagsArr: ['Switch', '投影'], isFullyBooked: false, offpeakDayText: true },
+      { object_id: 'r3', name: '漫咖包厢', seats_count: 4, tags: '漫画$空调', tagsArr: ['漫画', '空调'], isFullyBooked: false, offpeakDayText: false },
     ],
   });
   assert.strictEqual(apVm.visibleRoomList[0].object_id, 'r2', 'preferredRoomId must pin promo room first');
   assert.strictEqual(apVm.visibleRoomList[0].isPreferredPromo, true);
+  assert.strictEqual(apVm.visibleRoomList[0].decoratedTags[0].className, 'tag gaming', 'console tags get RPG indigo accent');
   apVm.roomFilter = 'available';
   assert.strictEqual(apVm.visibleRoomList.length, 2);
   apVm.roomFilter = 'offpeak';
   assert.strictEqual(apVm.visibleRoomList.length, 1);
+  apVm.roomFilter = 'console';
+  assert.strictEqual(apVm.visibleRoomList.length, 2);
+  apVm.roomFilter = 'party';
+  assert.strictEqual(apVm.visibleRoomList.length, 1);
+  assert.strictEqual(apVm.visibleRoomList[0].object_id, 'r2');
+
+  // 14. Conversion funnel upgrades: ticket instant-save card offer, room hour card offer, payment deposit nudge & return
+  const ticketComp = loadModule('pages/ticket/buy.vue', {
+    uni: uniMock, AUTH, COUPON, SUBSCRIPTION,
+    MALL_NAV: { openCardConfirm: (id, intent) => sharedLogs.navigates.push({ id, intent }), openCardMall: () => ({}), takeCheckoutDraft: () => null },
+    mapState: () => ({}), mapActions: () => ({}),
+  });
+  const tvInstant = makeVm(ticketComp, {
+    ticketMode: 'hall', ticketCount: 3, hallPriceFen: 3800,
+    usableSubscriptions: [], selectedSubscription: null,
+    recommendedHallCards: [{ object_id: 'hall-3', name: '3次同行卡', target_type: 1, total_limit: 3, price: 9900, can_purchase: true, usage_rules: [{ slot: 'ticket', max_per_order: 3 }] }],
+  });
+  assert(tvInstant.recommendedCardOffer && tvInstant.recommendedCardOffer.instant === true, '3 hall tickets (114) vs 99 card must trigger instant-save offer');
+  assert(tvInstant.recommendedCardOffer.badgeText.includes('15'));
+  resetLogs();
+  tvInstant.goBuyRecommendedCard();
+  assert.strictEqual(sharedLogs.navigates.length, 1);
+  assert.strictEqual(sharedLogs.navigates[0].id, 'hall-3');
+
+  // createOrder room card upsell + post-order recharge remaining balance
+  const cvmUpsell = makeVm(createOrderComp, {
+    currentProduct: { object_id: 'r-peak', name: '主机房', seats_count: 6, price_per_hour: 6000, price_per_person: 1000, selects: [['2026-12-27 14:00:00', '2026-12-27 16:00:00']] },
+    currentSelectDate: '2026-12-27',
+    selectTimes: ['14:00~16:00'],
+    numOfPeople: 2, singlePersonPrice: 1000,
+    userInfo: { account_balance: 0, points: 0, discount: 100 },
+    rechargeTiers: [{ amount: 200, present: 20, bonus: 0 }],
+    recommendedRoomCards: [{ object_id: 'rm-4', name: '4小时体验卡', target_type: 2, total_limit: 4, price: 12800, can_purchase: true, usage_rules: [{ slot: 'room_hours', max_per_order: 4 }] }],
+  });
+  assert(cvmUpsell.recommendedRoomCardOffer && cvmUpsell.recommendedRoomCardOffer.badgeText.includes('56'), 'room card cheaper than hourly rate must trigger upsell');
+  assert(cvmUpsell.rechargeRecommendText.includes('充¥200送¥20'), 'createOrder recharge hint shows exact bonus and remaining balance');
+
+  // payment.vue deposit conversion strip + deposit.vue fromPayment auto-return
+  const payNudgeVm = makeVm(paymentComp, {
+    order: { object_id: 'ord-nudge', order_number: 'ORD_NUDGE', order_type: 1, order_status: 0, pay_amount: 9000, goods_info: '{}' },
+    userInfo: { account_balance: 0 },
+    useBalance: false,
+    rechargeTiers: [{ amount: 200, present: 20, bonus: 0 }],
+  });
+  assert(payNudgeVm.paymentDepositOffer, 'payment with >=50 yuan shortfall must render deposit nudge');
+  assert.strictEqual(payNudgeVm.paymentDepositOffer.amount, 200);
+  assert(payNudgeVm.paymentDepositOffer.subText.includes('130.00'), 'nudge computes exact remaining balance after order');
+
+  const depositComp = loadModule('pages/user/deposit/deposit.vue', {
+    uni: Object.assign({}, uniMock, { navigateBack: opts => sharedLogs.navigates.push({ back: true, opts }) }),
+    AUTH: {}, PLATFORM: { getPlatform: () => 'weixin' },
+    mapState: () => ({}), mapActions: () => ({}),
+  });
+  const depVm = makeVm(depositComp, { userInfo: { account_balance: 0 }, selectedAmount: 200, selectedTierPresent: 20, selectedTierBonus: 0 });
+  depositComp.onLoad.call(depVm, { amount: '200', from: 'payment', order_amount: '9000' });
+  assert.strictEqual(depVm.fromPayment, true);
+  assert(depVm.paymentReturnTip.includes('130.00'));
 
   // product.vue allows guest time preview without blocking login modal
   resetLogs();

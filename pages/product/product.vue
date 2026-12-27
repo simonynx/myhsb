@@ -962,14 +962,14 @@ export default {
 </script>
 
 <style lang="scss">
-$primary: #C96B3F;
-$gold: #D99028;
-$green: #4E7754;
-$red: #B5534F;
-$dark: #332D28;
-$gray: #8B8178;
-$light-gray: #EAE3DA;
-$bg: #F7F5F1;
+$primary: #E05A36;
+$gold: #F2B94B;
+$green: #2D8A74;
+$red: #C84B4B;
+$dark: #221F1D;
+$gray: #7D746D;
+$light-gray: #EAE4DB;
+$bg: #F8F6F2;
 $card-bg: #FFFFFF;
 
 page { background: $bg; padding-bottom: 120rpx; }
