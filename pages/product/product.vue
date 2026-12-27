@@ -59,8 +59,8 @@
             </view>
             <text class="price-inclusion">包厢费按时长计算，另加 ¥{{ personPriceText }}/人入场费</text>
 
-            <view class="tags-row" v-if="room.tagsArr && room.tagsArr.length">
-                <text class="tag" v-for="t in room.tagsArr" :key="t">{{ t }}</text>
+            <view class="tags-row" v-if="decoratedTags.length">
+                <text :class="t.className" v-for="t in decoratedTags" :key="t.text">{{ t.text }}</text>
             </view>
 
             <view class="quick-info-row">
@@ -79,15 +79,29 @@
             </view>
         </view>
 
-        <!-- 时段状态 -->
+        <!-- 时段速览（与列表页色块语义完全统一，点任意区域直达选时段） -->
         <view class="slots-card">
             <view class="card-title">
                 <text>可选时段</text>
                 <text class="slots-date">{{ currentSelectDate }}</text>
-                <text class="slots-action" @tap="goToAppoint">{{ isFullyBooked ? '换个日期 ›' : '选择时段 ›' }}</text>
+                <text class="slots-action" @tap="goToAppoint">{{ isFullyBooked ? '换个日期 ›' : '选时段 / 换日期 ›' }}</text>
             </view>
-            <view class="slots-summary">
-                <text>{{ slotsSummary }}</text>
+            <view class="slots-summary-row">
+                <text class="slots-summary-text">{{ slotsSummary }}</text>
+                <view class="slots-legend">
+                    <view class="legend-item">
+                        <view class="legend-dot available"></view>
+                        <text>可约</text>
+                    </view>
+                    <view class="legend-item" v-if="currentOffpeakHours.length > 0">
+                        <view class="legend-dot offpeak"></view>
+                        <text>闲时</text>
+                    </view>
+                    <view class="legend-item">
+                        <view class="legend-dot booked"></view>
+                        <text>已约</text>
+                    </view>
+                </view>
             </view>
 
             <view class="slots-grid" v-if="displaySlots.length > 0" @tap="goToAppoint">
@@ -97,84 +111,56 @@
                     class="slot-item"
                     :class="[slot.statusClass, slot.isOffpeak ? 'offpeak' : '']"
                 >
-                    <text class="slot-time">{{ slot.displayTime }}</text>
-                    <view class="slot-bar"></view>
+                    <text class="slot-time">{{ slot.shortHour }}</text>
                 </view>
             </view>
             <view class="slots-empty" v-else>
                 <text>该日期暂未开放预约时段</text>
             </view>
+        </view>
 
-            <view class="slots-legend">
-                <view class="legend-item">
-                    <view class="legend-dot available"></view>
-                    <text>可预约</text>
+        <!-- 配置与房间介绍（合并设施、介绍与轻预览升级条，告别堆砌） -->
+        <view class="bundle-card" v-if="facilities.length || descSections.length || descLegacyHtml || roomAddonPreview.length > 0">
+            <view class="bundle-block" v-if="facilities.length">
+                <view class="card-title">
+                    <text>房内配置</text>
                 </view>
-                <view class="legend-item" v-if="currentOffpeakHours.length > 0">
-                    <view class="legend-dot offpeak"></view>
-                    <text>闲时优惠</text>
+                <view class="facility-grid">
+                    <view class="facility-item" v-for="f in facilities" :key="f.name">
+                        <text class="facility-icon">{{ f.icon }}</text>
+                        <text class="facility-name">{{ f.name }}</text>
+                    </view>
                 </view>
-                <view class="legend-item">
-                    <view class="legend-dot booked"></view>
-                    <text>已约满</text>
+            </view>
+
+            <view class="bundle-block" v-if="descSections.length || descLegacyHtml">
+                <view class="card-title">
+                    <text>房间介绍</text>
                 </view>
-                <view class="legend-item">
-                    <view class="legend-dot past"></view>
-                    <text>已过期</text>
+                <view class="desc-legacy" v-if="descLegacyHtml"><rich-text :nodes="descLegacyHtml"></rich-text></view>
+                <view class="desc-section" v-for="(section, si) in descSections" :key="si">
+                    <view class="desc-section-title" v-if="section.title">
+                        <view class="desc-section-bar"></view>
+                        <text>{{ section.title }}</text>
+                    </view>
+                    <view class="desc-item" v-for="(item, ii) in section.items" :key="ii">
+                        <text class="desc-num" v-if="section.ordered">{{ ii + 1 }}</text>
+                        <view class="desc-dot" v-else></view>
+                        <text class="desc-item-text">{{ item }}</text>
+                    </view>
                 </view>
+            </view>
+
+            <view class="addon-inline-strip" v-if="roomAddonPreview.length > 0">
+                <text class="addon-inline-badge">下单可选</text>
+                <text class="addon-inline-text">{{ addonPreviewText }}（共{{ roomAddons.length }}项）</text>
             </view>
         </view>
 
-        <!-- 设施服务 -->
-        <view class="facility-card" v-if="facilities.length">
-            <view class="card-title">
-                <text>设施服务</text>
-            </view>
-            <view class="facility-grid">
-                <view class="facility-item" v-for="f in facilities" :key="f.name">
-                    <text class="facility-icon">{{ f.icon }}</text>
-                    <text class="facility-name">{{ f.name }}</text>
-                </view>
-            </view>
-        </view>
-
-        <!-- 房间介绍 -->
-        <view class="desc-card" v-if="descSections.length || descLegacyHtml">
-            <view class="card-title">
-                <text>房间介绍</text>
-            </view>
-            <view class="desc-legacy" v-if="descLegacyHtml"><rich-text :nodes="descLegacyHtml"></rich-text></view>
-            <view class="desc-section" v-for="(section, si) in descSections" :key="si">
-                <view class="desc-section-title" v-if="section.title">
-                    <view class="desc-section-bar"></view>
-                    <text>{{ section.title }}</text>
-                </view>
-                <view class="desc-item" v-for="(item, ii) in section.items" :key="ii">
-                    <text class="desc-num" v-if="section.ordered">{{ ii + 1 }}</text>
-                    <view class="desc-dot" v-else></view>
-                    <text class="desc-item-text">{{ item }}</text>
-                </view>
-            </view>
-        </view>
-
-        <!-- 增值服务仅作预告，具体选择放在确认预约页 -->
-        <view class="addon-card" v-if="roomAddonPreview.length > 0">
-            <view class="addon-head">
-                <view class="addon-copy">
-                    <text class="addon-title">可选升级</text>
-                    <text class="addon-sub">{{ addonPreviewText }}</text>
-                </view>
-                <view class="addon-side">
-                    <text class="addon-count">{{ roomAddons.length }}项</text>
-                    <text class="addon-stage">下单时选择</text>
-                </view>
-            </view>
-        </view>
-
-        <!-- 门店信息 -->
+        <!-- 门店位置 -->
         <view class="store-card">
             <view class="store-header">
-                <text class="store-title">门店信息</text>
+                <text class="store-title">门店位置</text>
             </view>
             <view class="store-row">
                 <text class="store-label">店铺</text>
@@ -191,48 +177,34 @@
             <view class="store-actions" v-if="canOpenMap || canCallStore">
                 <view class="action-btn nav-btn" v-if="canOpenMap" @tap="openMap">
                     <text class="yticon icon-ditu"></text>
-                    <text>导航</text>
+                    <text>导航去店</text>
                 </view>
                 <view class="action-btn call-btn" v-if="canCallStore" @tap="callPhone">
                     <text class="yticon icon-dianhua"></text>
-                    <text>拨打电话</text>
+                    <text>电话咨询</text>
                 </view>
             </view>
         </view>
 
-        <view class="rate-policy-card" v-if="dayPricing.rows.length">
-            <view class="card-title">费用说明 · {{ currentSelectDate }}</view>
+        <!-- 费用与预约须知合并卡片（核心2条常显，细则按需展开，页面清爽 1/3） -->
+        <view class="rate-policy-card">
+            <view class="card-title">费用与预约须知</view>
             <view class="policy-row" v-for="row in dayPricing.rows" :key="row.key">
-                <text>{{ row.timeText }} · {{ row.label }}</text><text>¥{{ row.priceText }}/小时</text>
+                <text>{{ row.timeText }} · {{ row.label }}</text>
+                <text class="policy-row-price">¥{{ row.priceText }}/小时</text>
             </view>
-            <text class="policy-note">跨时段按各段价格相加；入场费按人数另计。</text>
-            <text class="policy-note" v-if="room.hasOffpeak">优惠券、小时卡能否使用，以所选时段的规则为准，下单前可查看。</text>
-            <text class="policy-note" v-if="!dayPricing.hasOffpeak && room.hasOffpeak">本日按常规价。其他优惠日期：{{ room.offpeakText }}</text>
-        </view>
-
-        <!-- 预约说明 -->
-        <view class="notice-card">
-            <text class="notice-section-title">预约须知</text>
-            <view class="notice-item">
-                <view class="notice-line"></view>
-                <view class="notice-content">
-                    <text class="notice-title">到店与核销</text>
-                    <text class="notice-body">请在预约时段开始前到达门店，现场凭预约手机号核销使用</text>
-                </view>
+            <view class="policy-core-tip">
+                <text>距开始超1小时可退 · 跨时段分段计费 · 入场费按人数另计</text>
             </view>
-            <view class="notice-item">
-                <view class="notice-line"></view>
-                <view class="notice-content">
-                    <text class="notice-title">取消与退款</text>
-                    <text class="notice-body">距预约开始超过1小时可申请退款；不足1小时请联系店员协助处理</text>
-                </view>
+            <view class="policy-toggle" @tap="policyExpanded = !policyExpanded">
+                <text>{{ policyExpanded ? '收起完整须知 −' : '展开完整预约须知 +' }}</text>
             </view>
-            <view class="notice-item">
-                <view class="notice-line"></view>
-                <view class="notice-content">
-                    <text class="notice-title">使用须知</text>
-                    <text class="notice-body">房间内设施损坏需照价赔偿，请爱护公共物品</text>
-                </view>
+            <view class="policy-more" v-if="policyExpanded">
+                <text class="policy-note" v-if="room.hasOffpeak">· 优惠券、小时卡能否使用以所选时段规则为准，下单前可查看。</text>
+                <text class="policy-note" v-if="!dayPricing.hasOffpeak && room.hasOffpeak">· 本日按常规价；其他优惠日期：{{ room.offpeakText }}</text>
+                <text class="policy-note">· 到店核销：请在预约时段开始前到店，凭预约手机号或核销码入场。</text>
+                <text class="policy-note">· 取消退款：距开始超1小时可申请退款，不足1小时请联系店员协助。</text>
+                <text class="policy-note">· 设备爱护：主机手柄与桌游道具请爱护使用，如有异常及时告知店员。</text>
             </view>
         </view>
 
@@ -302,7 +274,7 @@
                     </view>
                     <view class="pf-btns">
                         <view class="pf-btn group" :class="panelPricing.valid ? '' : 'disabled'" @tap="panelPricing.valid && handleCreateGroup()">
-                            <text>发起组局</text>
+                            <text>找搭子</text>
                         </view>
                         <view class="pf-btn book" :class="panelPricing.valid ? '' : 'disabled'" @tap="panelPricing.valid && handleDirectBook()">
                             <text>下一步</text>
@@ -348,6 +320,7 @@ export default {
             storeLatitude: null,
             storeLongitude: null,
             facilities: [],
+            policyExpanded: false,
         };
     },
 
@@ -374,9 +347,18 @@ export default {
                 const status = h <= currentHour ? 2 : blocked.indexOf(h) !== -1 ? 3 : 1;
                 slots.push({ start: h, end: h + 1, status: status,
                     isOffpeak: status === 1 && offpeakHours.indexOf(h) !== -1,
-                    statusClass: this._getSlotClass(status), displayTime: this.formatDisplayHour(h) });
+                    statusClass: this._getSlotClass(status),
+                    shortHour: String(h).padStart(2, '0'),
+                    displayTime: this.formatDisplayHour(h) });
             }
             return slots;
+        },
+        decoratedTags() {
+            const arr = this.room && Array.isArray(this.room.tagsArr) ? this.room.tagsArr : [];
+            return arr.map(t => {
+                const isGaming = /ps5|ps4|switch|ns|xbox|主机|游戏|投影|漫画|拼豆|桌游/i.test(String(t));
+                return { text: t, className: isGaming ? 'tag gaming' : 'tag' };
+            });
         },
         isFullyBooked() {
             return this.displaySlots.length > 0 && this.displaySlots.every(s => s.status !== 1);
@@ -1152,15 +1134,20 @@ page { background: $bg; padding-bottom: 120rpx; }
         display: flex;
         flex-wrap: wrap;
         gap: 8rpx;
-        margin-top: 18rpx;
+        margin-top: 16rpx;
     }
 
     .tag {
         font-size: 22rpx;
-        color: $primary;
-        background: #FFF0EB;
-        padding: 4rpx 14rpx;
+        color: #5E564F;
+        background: #F4F1EC;
+        padding: 5rpx 14rpx;
         border-radius: 8rpx;
+        font-weight: 600;
+        &.gaming {
+            color: #4F5CAE;
+            background: #EEF0FB;
+        }
     }
 
     .quick-info-row {
@@ -1232,76 +1219,212 @@ page { background: $bg; padding-bottom: 120rpx; }
         }
     }
 
-    .slots-summary {
+    .slots-summary-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10rpx;
         margin-bottom: 18rpx;
-        padding: 14rpx 18rpx;
-        border-radius: 8rpx;
-        background: #FFF7F2;
-        color: $primary;
-        font-size: 24rpx;
-        line-height: 1.5;
+    }
+
+    .slots-summary-text {
+        font-size: 23rpx;
+        font-weight: 600;
+        color: #5E564F;
     }
 
     .slots-grid {
         display: flex;
         flex-wrap: wrap;
-        margin-bottom: 16rpx;
-        row-gap: 12rpx;
+        gap: 10rpx;
     }
 
     .slot-item {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        width: 108rpx;
-        padding: 2rpx;
+        justify-content: center;
+        width: 50rpx;
+        height: 42rpx;
+        border-radius: 10rpx;
         box-sizing: border-box;
 
-        .slot-time { font-size: 20rpx; color: $gray; margin-bottom: 6rpx; text-align: center; line-height: 1.2; }
-        .slot-bar { width: 42rpx; height: 8rpx; border-radius: 4rpx; }
+        .slot-time { font-size: 21rpx; font-weight: 700; line-height: 1; }
 
-        &.available .slot-bar { background: $green; }
-        &.offpeak .slot-bar { background: $primary; }
-        &.offpeak .slot-time { color: $primary; font-weight: 700; }
-        &.booked .slot-bar { background: $red; }
-        &.past .slot-bar { background: #DDD; }
+        &.available { background: #EAF6F2; color: #2D8A74; }
+        &.offpeak.available { background: #FFF3D6; color: #C94B27; }
+        &.booked { background: #F5ECEC; color: #BA8282; }
+        &.past { background: #F2F0EC; color: #C4BDB5; }
     }
 
     .slots-empty {
-        padding: 38rpx 20rpx;
+        padding: 36rpx 20rpx;
         text-align: center;
         color: $gray;
         font-size: 24rpx;
-        background: #FAFAFA;
-        border-radius: 16rpx;
-        margin-bottom: 18rpx;
+        background: #F8F6F2;
+        border-radius: 14rpx;
     }
 
     .slots-legend {
         display: flex;
         flex-wrap: wrap;
-        gap: 20rpx;
+        gap: 14rpx;
 
         .legend-item {
             display: flex;
             align-items: center;
             gap: 6rpx;
-            font-size: 22rpx;
+            font-size: 20rpx;
             color: $gray;
 
             .legend-dot {
-                width: 12rpx; height: 12rpx;
-                border-radius: 50%;
-                &.available { background: $green; }
-                &.offpeak { background: $primary; }
-                &.booked { background: $red; }
-                &.past { background: #DDD; }
+                width: 14rpx; height: 14rpx;
+                border-radius: 4rpx;
+                &.available { background: #EAF6F2; border: 1rpx solid #9ED4C6; }
+                &.offpeak { background: #FFF3D6; border: 1rpx solid #EAC27A; }
+                &.booked { background: #F5ECEC; border: 1rpx solid #DFC1C1; }
             }
         }
     }
 }
 
-// 设施卡片
+// 合并后的配置与介绍卡片
+.bundle-card {
+    background: #fff;
+    margin: 0 20rpx 18rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid #EAE4DB;
+    box-shadow: 0 4rpx 14rpx rgba(34, 31, 29, 0.04);
+    padding: 26rpx 28rpx;
+
+    .bundle-block + .bundle-block {
+        margin-top: 24rpx;
+        padding-top: 24rpx;
+        border-top: 1rpx solid #F1ECE5;
+    }
+
+    .card-title {
+        font-size: 29rpx;
+        font-weight: 800;
+        color: $dark;
+        margin-bottom: 16rpx;
+    }
+
+    .facility-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12rpx;
+
+        .facility-item {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 8rpx;
+            width: calc(33.333% - 8rpx);
+            min-width: 0;
+            padding: 12rpx 14rpx;
+            box-sizing: border-box;
+            background: #F7F5F1;
+            border-radius: 10rpx;
+
+            .facility-icon { font-size: 28rpx; }
+            .facility-name { font-size: 22rpx; color: $dark; font-weight: 600; }
+        }
+    }
+
+    .desc-section {
+        padding: 18rpx 20rpx;
+        border-radius: 14rpx;
+        background: $bg;
+        & + .desc-section { margin-top: 12rpx; }
+    }
+
+    .desc-section-title {
+        display: flex;
+        align-items: center;
+        gap: 10rpx;
+        margin-bottom: 8rpx;
+        font-size: 26rpx;
+        font-weight: 700;
+        color: $dark;
+    }
+
+    .desc-section-bar {
+        width: 6rpx;
+        height: 26rpx;
+        border-radius: 3rpx;
+        background: $primary;
+    }
+
+    .desc-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 14rpx;
+        padding: 5rpx 0;
+    }
+
+    .desc-dot {
+        flex-shrink: 0;
+        width: 9rpx;
+        height: 9rpx;
+        margin-top: 16rpx;
+        border-radius: 50%;
+        background: $primary;
+    }
+
+    .desc-num {
+        flex-shrink: 0;
+        width: 34rpx;
+        height: 34rpx;
+        margin-top: 4rpx;
+        border-radius: 50%;
+        background: #FFF2EC;
+        color: $primary;
+        font-size: 21rpx;
+        font-weight: 700;
+        line-height: 34rpx;
+        text-align: center;
+    }
+
+    .desc-item-text {
+        flex: 1;
+        min-width: 0;
+        font-size: 25rpx;
+        color: #4A443F;
+        line-height: 1.65;
+    }
+
+    .addon-inline-strip {
+        margin-top: 20rpx;
+        padding: 14rpx 16rpx;
+        border-radius: 12rpx;
+        background: #F4F5FB;
+        display: flex;
+        align-items: center;
+        gap: 10rpx;
+    }
+
+    .addon-inline-badge {
+        flex-shrink: 0;
+        padding: 3rpx 10rpx;
+        border-radius: 6rpx;
+        background: #EEF0FB;
+        color: #4F5CAE;
+        font-size: 20rpx;
+        font-weight: 700;
+    }
+
+    .addon-inline-text {
+        flex: 1;
+        min-width: 0;
+        font-size: 22rpx;
+        color: #545A7A;
+        line-height: 1.45;
+    }
+}
+
+// 设施卡片（兼容）
 .facility-card {
     background: #fff;
     margin: 0 20rpx 18rpx;
@@ -1641,17 +1764,24 @@ page { background: $bg; padding-bottom: 120rpx; }
     .book-btn {
         width: 320rpx;
         flex-shrink: 0;
-        height: 80rpx;
+        height: 82rpx;
         background: $primary;
+        border: 2rpx solid $dark;
+        box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.14);
         color: #fff;
-        border-radius: 12rpx;
+        border-radius: 16rpx;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 30rpx;
-        font-weight: bold;
+        font-size: 29rpx;
+        font-weight: 800;
 
-        &.disabled { background: #CCC; }
+        &.change-date {
+            background: $dark;
+            color: #FFF;
+        }
+
+        &.disabled { background: #CCC; border-color: #BDBDBD; box-shadow: none; }
     }
 }
 
@@ -1835,27 +1965,33 @@ page { background: $bg; padding-bottom: 120rpx; }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes slideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
 
-.price-card { border-radius: 20rpx; }
-.price-context { display: block; color: #76685D; font-size: 24rpx; margin-bottom: 12rpx; }
+.price-card { border-radius: 22rpx; border: 1rpx solid #EAE4DB; }
+.price-context { display: block; color: #7D746D; font-size: 23rpx; margin-bottom: 10rpx; }
 .price-card .price-main { flex-wrap: wrap; row-gap: 10rpx; }
-.price-card .price-main .price-discount-badge { background: #F8E8DC; color: #9D4724; font-weight: 600; }
-.price-inclusion { display: block; margin-top: 16rpx; color: #71645A; font-size: 24rpx; line-height: 1.6; }
-.price-card .offpeak-hint { background: #FFF7ED; }
-.price-card .offpeak-hint-text { font-size: 24rpx; }
-.rate-policy-card { margin: 0 20rpx 18rpx; border-radius: 20rpx; border: 1rpx solid #EAE3DA; box-shadow: 0 4rpx 14rpx rgba(51, 45, 40, 0.04); padding: 28rpx; background: #fff; }
-.rate-policy-card .card-title { font-size: 28rpx; font-weight: 700; margin-bottom: 16rpx; }
-.policy-row { display: flex; justify-content: space-between; gap: 16rpx; padding: 16rpx 0; font-size: 24rpx; border-bottom: 1rpx solid #EEE6DE; }
-.policy-note { display: block; margin-top: 12rpx; color: #786A60; font-size: 23rpx; line-height: 1.7; }
-.desc-legacy { max-width: 100%; overflow-x: auto; font-size: 26rpx; line-height: 1.7; }
+.price-card .price-main .price-discount-badge { background: #FFF2EC; color: #E05A36; font-weight: 700; }
+.price-inclusion { display: block; margin-top: 14rpx; color: #7D746D; font-size: 23rpx; line-height: 1.55; }
+.price-card .offpeak-hint { background: $offpeak-bg-start; border: 1rpx solid $offpeak-border; }
+.price-card .offpeak-hint-text { font-size: 22rpx; color: $offpeak-muted; }
+.rate-policy-card { margin: 0 20rpx 18rpx; border-radius: 20rpx; border: 1rpx solid #EAE4DB; box-shadow: 0 4rpx 14rpx rgba(34, 31, 29, 0.04); padding: 26rpx 28rpx; background: #fff; }
+.rate-policy-card .card-title { font-size: 29rpx; font-weight: 800; color: $dark; margin-bottom: 12rpx; }
+.policy-row { display: flex; justify-content: space-between; gap: 16rpx; padding: 14rpx 0; font-size: 24rpx; color: #4A443F; border-bottom: 1rpx solid #F1ECE5; }
+.policy-row-price { font-weight: 700; color: $dark; }
+.policy-core-tip { margin-top: 14rpx; padding: 12rpx 16rpx; border-radius: 10rpx; background: #F8F6F2; font-size: 22rpx; color: #5E564F; font-weight: 600; line-height: 1.5; }
+.policy-toggle { margin-top: 14rpx; padding: 10rpx 0 2rpx; font-size: 24rpx; font-weight: 700; color: $primary; text-align: center; }
+.policy-more { margin-top: 10rpx; padding-top: 12rpx; border-top: 1rpx dashed #EAE4DB; }
+.policy-note { display: block; margin-top: 8rpx; color: #7D746D; font-size: 23rpx; line-height: 1.65; }
+.desc-legacy { max-width: 100%; overflow-x: auto; font-size: 25rpx; line-height: 1.7; }
 .time-popup .panel-header .panel-room-info { min-width: 0; flex: 1; }
 .time-popup .panel-header .panel-meta { min-width: 0; }
-.time-popup .panel-header .panel-meta .panel-price { font-size: 22rpx; color: #7D7066; font-weight: 400; }
-.time-popup .panel-footer { flex-direction: column; align-items: stretch; gap: 20rpx; }
-.time-popup .panel-footer .pf-info .pf-count { font-size: 32rpx; color: #C96B3F; }
-.time-popup .panel-footer .pf-entry { display: block; font-size: 22rpx; color: #71645A; margin-top: 4rpx; }
+.time-popup .panel-header .panel-meta .panel-price { font-size: 22rpx; color: #7D746D; font-weight: 400; }
+.time-popup .panel-footer { flex-direction: column; align-items: stretch; gap: 18rpx; }
+.time-popup .panel-footer .pf-info .pf-count { font-size: 32rpx; color: #E05A36; }
+.time-popup .panel-footer .pf-entry { display: block; font-size: 22rpx; color: #7D746D; margin-top: 4rpx; }
 .time-popup .panel-footer .pf-btns { display: flex; width: 100%; gap: 16rpx; }
-.time-popup .panel-footer .pf-btn { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 12rpx; text-align: center; border-radius: 12rpx; }
+.time-popup .panel-footer .pf-btn { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 12rpx; text-align: center; border-radius: 14rpx; }
 .time-popup .panel-footer .pf-btn.book { min-width: 0; }
-.time-popup .panel-footer .pf-btn.group { background: #F2F8F3; color: #4E7754; border: 1rpx solid #B8CEBC; }
-.time-popup .panel-footer .pf-btn.book { background: #C96B3F; color: #FFF; }
+.time-popup .panel-footer .pf-btn.group { background: #EBF7F4; color: #2D8A74; border: 2rpx solid #2D8A74; }
+.time-popup .panel-footer .pf-btn.group.disabled { background: #F4F2EF; color: #B4ACA4; border-color: #E2DDD6; }
+.time-popup .panel-footer .pf-btn.book { background: #E05A36; color: #FFF; border: 2rpx solid #221F1D; box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.14); }
+.time-popup .panel-footer .pf-btn.book.disabled { background: #D6CFC7; border-color: #C4BDB5; box-shadow: none; }
 </style>

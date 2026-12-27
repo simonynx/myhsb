@@ -635,7 +635,17 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     OFFPEAK, ROOM_DESC: {}, times: {}, BookingPrice: {},
     mapState: () => ({}), mapActions: () => ({}),
   });
-  const prVm = makeVm(prodComp, { hasLogin: false, room: sampleRoom, currentSelectDate: '2026-12-28', $refs: {} });
+  const prVm = makeVm(prodComp, {
+    hasLogin: false,
+    room: Object.assign({}, sampleRoom, { tagsArr: ['PS5', '空调'], opening_hours_start: 10, opening_hours_end: 12 }),
+    availabilityByDate: { '2026-12-28': [] },
+    currentSelectDate: '2026-12-28',
+    $refs: {},
+  });
+  assert.strictEqual(prVm.decoratedTags[0].className, 'tag gaming', 'product detail highlights gaming tags in indigo');
+  assert.strictEqual(prVm.decoratedTags[1].className, 'tag', 'product detail keeps regular tags neutral');
+  assert.strictEqual(prVm.displaySlots[0].shortHour, '10', 'product detail slots expose unified 2-digit hour label');
+  assert.strictEqual(prVm.policyExpanded, false, 'product detail policy starts collapsed');
   prVm.goToAppoint();
   assert.strictEqual(prVm.specClass, 'show', 'guest can preview time slots and pricing in product detail');
   assert.strictEqual(sharedLogs.modals.length, 0);

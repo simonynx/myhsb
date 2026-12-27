@@ -25,6 +25,7 @@
 
         <!-- 优惠日提示条：所选日期命中闲时规则时展示 -->
         <view class="promo-strip" v-if="selectedDayPromo.visible">
+            <text class="promo-strip-tag">闲时特惠</text>
             <text class="promo-strip-text">{{ selectedDayPromo.text }}</text>
         </view>
 
@@ -42,8 +43,8 @@
             </view>
         </view>
 
-        <!-- 快捷筛选 + 时段图例 -->
-        <view class="filter-bar" v-if="!loading && roomList.length > 0">
+        <!-- 单行横向滑动筛选栏（永不折行，首屏空间更充裕） -->
+        <scroll-view class="filter-bar" scroll-x :show-scrollbar="false" v-if="!loading && roomList.length > 0">
             <view class="filter-pills">
                 <view
                     v-for="tab in roomFilterTabs"
@@ -55,27 +56,7 @@
                     <text>{{ tab.label }}</text>
                 </view>
             </view>
-        </view>
-
-        <!-- 时段图例 -->
-        <view class="slot-legend" v-if="!loading">
-            <view class="legend-item">
-                <view class="legend-dot available"></view>
-                <text>可约</text>
-            </view>
-            <view class="legend-item">
-                <view class="legend-dot booked"></view>
-                <text>已约</text>
-            </view>
-            <view class="legend-item">
-                <view class="legend-dot past"></view>
-                <text>已过</text>
-            </view>
-            <view class="legend-item" v-if="hasOffpeakToday">
-                <view class="legend-dot offpeak"></view>
-                <text>闲时优惠</text>
-            </view>
-        </view>
+        </scroll-view>
 
         <view class="group-intent-card" v-if="groupIntentVisible && !loading">
             <view class="group-intent-copy">
@@ -86,11 +67,25 @@
         </view>
 
         <view class="room-list" v-if="!loading">
+            <!-- 精简一行：包厢数 + 极简时段图例合并 -->
             <view class="list-header">
-                <text class="list-count">共 {{ visibleRoomList.length }} 个包厢</text>
-                <view class="list-tip" v-if="selectedDayInfo.isToday">
-                    <text class="tip-icon">⏰</text>
-                    <text>{{ currentHour }}:00 前时段已过</text>
+                <view class="list-meta-left">
+                    <text class="list-count">{{ visibleRoomList.length }} 间包厢</text>
+                    <text class="list-past-note" v-if="selectedDayInfo.isToday">{{ currentHour }}点前已过</text>
+                </view>
+                <view class="inline-legend">
+                    <view class="legend-item">
+                        <view class="legend-dot available"></view>
+                        <text>可约</text>
+                    </view>
+                    <view class="legend-item" v-if="hasOffpeakToday">
+                        <view class="legend-dot offpeak"></view>
+                        <text>闲时</text>
+                    </view>
+                    <view class="legend-item">
+                        <view class="legend-dot booked"></view>
+                        <text>已约</text>
+                    </view>
                 </view>
             </view>
 
@@ -102,7 +97,7 @@
                 :key="room.object_id"
                 @click="goDetail(room)"
             >
-                <!-- 左侧图片 -->
+                <!-- 封面图 -->
                 <view class="card-img-wrap">
                     <image
                         class="card-img"
@@ -110,9 +105,7 @@
                         mode="aspectFill"
                         lazy-load
                     />
-                    <!-- 渐变遮罩 -->
                     <view class="card-img-overlay"></view>
-                    <!-- 状态标签 -->
                     <view class="status-badge" :class="room.statusClass">
                         <text v-if="room.statusClass === 'full'">已约满</text>
                         <text v-else-if="room.statusClass === 'partial'">部分可约</text>
@@ -123,14 +116,19 @@
                     </view>
                 </view>
 
-                <!-- 右侧信息 -->
+                <!-- 信息区：先看房名与设备 -> 再扫空闲时段 -> 最后价格与行动 -->
                 <view class="card-info">
                     <view class="card-header">
                         <text class="card-name">{{ room.name }}</text>
                         <text class="seats-badge" v-if="room.seats_count">{{ room.seats_count }}人</text>
                     </view>
 
-                    <!-- 完整营业时段可用情况 -->
+                    <!-- 设备与场景标签置顶，一眼认准主机和房型 -->
+                    <view class="card-tags" v-if="room.decoratedTags && room.decoratedTags.length">
+                        <text :class="tag.className" v-for="tag in room.decoratedTags" :key="tag.text">{{ tag.text }}</text>
+                    </view>
+
+                    <!-- 降噪营业时段条 -->
                     <view class="time-slots" v-if="room.appoints && room.appoints.length">
                         <view
                             v-for="(slot, si) in room.appoints"
@@ -142,19 +140,20 @@
                         </view>
                     </view>
 
-                    <!-- 设备与场景标签 -->
-                    <view class="card-tags" v-if="room.decoratedTags && room.decoratedTags.length">
-                        <text :class="tag.className" v-for="tag in room.decoratedTags" :key="tag.text">{{ tag.text }}</text>
+                    <!-- 闲时双人到手价收归价格上方，不再在按钮底下拖尾巴 -->
+                    <view class="offpeak-deal-bar" v-if="room.offpeakDayText && room.offpeakDayCoupleText">
+                        <text class="deal-bar-main">双人2小时 ¥{{ room.offpeakDayCoupleText }}起 · 含入场费</text>
+                        <text class="deal-bar-win" v-if="room.offpeakDayWindow">{{ room.offpeakDayWindow }}</text>
                     </view>
 
-                    <!-- 价格和按钮 -->
+                    <!-- 价格与主按钮统一基线收口 -->
                     <view class="card-footer">
                         <view class="card-price">
                             <view class="price-now" v-if="room.offpeakDayText">
                                 <text class="price-yuan offpeak">¥</text>
                                 <text class="price-num offpeak">{{ room.offpeakDayPriceText }}</text>
-                                <text class="price-unit">/小时起</text>
-                                <text class="price-strike">¥{{ room.price_per_hour / 100 }}/时</text>
+                                <text class="price-unit">/时起</text>
+                                <text class="price-strike">¥{{ room.price_per_hour / 100 }}</text>
                                 <text class="discount-badge" v-if="room.offpeakDiscountText">{{ room.offpeakDiscountText }}</text>
                             </view>
                             <view class="price-now" v-else>
@@ -171,10 +170,6 @@
                         >
                             <text>{{ room.isFullyBooked ? '已满' : (groupIntentVisible ? '选时段组局' : '选时段') }}</text>
                         </view>
-                    </view>
-                    <view class="offpeak-tag" v-if="room.offpeakDayText">
-                        <text class="offpeak-tag-deal" v-if="room.offpeakDayCoupleText">双人2小时 ¥{{ room.offpeakDayCoupleText }}起 · 含两人入场费</text>
-                        <text class="offpeak-tag-window" v-if="room.offpeakDayWindow">{{ room.offpeakDayWindow }}</text>
                     </view>
                 </view>
             </view>
@@ -874,63 +869,68 @@ page {
 }
 
 .filter-bar {
-    padding: 16rpx 24rpx 6rpx;
+    width: 100%;
+    white-space: nowrap;
+    padding: 14rpx 0 6rpx;
+    box-sizing: border-box;
 }
 
 .filter-pills {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 12rpx;
-    flex-wrap: wrap;
+    padding: 0 24rpx;
 }
 
 .filter-pill {
+    flex-shrink: 0;
     padding: 10rpx 22rpx;
     border-radius: 999rpx;
     background: #FFFFFF;
-    border: 2rpx solid #EAE4DB;
+    border: 1rpx solid #E5DFD6;
     font-size: 23rpx;
     font-weight: 600;
-    color: #7D746D;
+    color: #6E655E;
 
     &.active {
         background: #FFF2EC;
-        border-color: $dark;
+        border: 2rpx solid $dark;
         color: $primary;
+        font-weight: 700;
         box-shadow: 2rpx 2rpx 0 rgba(34, 31, 29, 0.08);
     }
 }
 
-// 周日历
+// 周日历（更紧凑，让首屏房卡尽早露出）
 .week-strip {
     background: #fff;
-    padding: 16rpx 0 20rpx;
-    border-bottom: 1rpx solid #ECE7E1;
-    box-shadow: 0 4rpx 14rpx rgba(62, 45, 32, 0.04);
+    padding: 10rpx 0 14rpx;
+    border-bottom: 1rpx solid #EFE9E2;
     position: relative;
     z-index: 1;
 
     .week-inner {
         display: flex;
         justify-content: space-around;
-        padding: 0 20rpx;
+        padding: 0 16rpx;
     }
 
     .day-item {
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 14rpx 18rpx;
+        padding: 10rpx 14rpx;
         border-radius: 14rpx;
-        transition: all 0.25s;
+        transition: all 0.2s;
         position: relative;
-        min-width: 88rpx;
+        min-width: 84rpx;
         background: #FFF;
-        border: 1rpx solid transparent;
+        border: 2rpx solid transparent;
 
         &.active {
-            background: #F5E6DE;
-            border-color: #DDA181;
+            background: #FFF2EC;
+            border-color: $dark;
+            box-shadow: 2rpx 2rpx 0 rgba(34, 31, 29, 0.08);
 
             .day-week, .day-date {
                 color: $primary;
@@ -941,7 +941,8 @@ page {
             }
 
             .day-promo {
-                background: #FFDDC4;
+                background: #FFE5A8;
+                color: #9E3A1C;
             }
         }
 
@@ -950,24 +951,25 @@ page {
         }
 
         .day-week {
-            font-size: 22rpx;
+            font-size: 21rpx;
             color: $gray;
-            margin-bottom: 4rpx;
+            margin-bottom: 2rpx;
         }
 
         .day-date {
-            font-size: 34rpx;
-            font-weight: bold;
+            font-size: 32rpx;
+            font-weight: 800;
             color: $dark;
+            line-height: 1.15;
         }
 
         .day-promo {
-            margin-top: 6rpx;
+            margin-top: 4rpx;
             font-size: 17rpx;
             font-weight: 700;
-            line-height: 1.2;
-            color: $offpeak-primary;
-            background: $offpeak-bg-end;
+            line-height: 1.25;
+            color: $offpeak-title;
+            background: #FFF3D6;
             border-radius: 6rpx;
             padding: 1rpx 8rpx;
         }
@@ -978,23 +980,37 @@ page {
             border-radius: 50%;
             background: $primary;
             position: absolute;
-            top: 10rpx;
-            right: 10rpx;
+            top: 8rpx;
+            right: 8rpx;
         }
     }
 }
 
-// 优惠日提示条
+// 优惠日提示条（柔暖黄单行，不刺眼）
 .promo-strip {
     display: flex;
     align-items: center;
+    gap: 10rpx;
     margin: 12rpx 24rpx 0;
-    padding: 12rpx 18rpx;
+    padding: 10rpx 16rpx;
     border-radius: 12rpx;
-    background: linear-gradient(120deg, $offpeak-bg-start, $offpeak-bg-end);
+    background: $offpeak-bg-start;
+    border: 1rpx solid $offpeak-border;
+}
+
+.promo-strip-tag {
+    flex-shrink: 0;
+    padding: 2rpx 10rpx;
+    border-radius: 6rpx;
+    background: $gold;
+    color: $dark;
+    font-size: 19rpx;
+    font-weight: 800;
 }
 
 .promo-strip-text {
+    flex: 1;
+    min-width: 0;
     font-size: 22rpx;
     font-weight: 600;
     line-height: 1.4;
@@ -1055,33 +1071,52 @@ page {
     100% { background-position: 200% 0; }
 }
 
-// 列表头部
+// 精简一行头部（包厢数 + 极简图例）
 .list-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8rpx 6rpx 16rpx;
+    gap: 12rpx;
+    padding: 8rpx 4rpx 14rpx;
+
+    .list-meta-left {
+        display: flex;
+        align-items: baseline;
+        gap: 10rpx;
+    }
 
     .list-count {
-        font-size: 25rpx;
+        font-size: 24rpx;
         color: $dark;
         font-weight: 700;
     }
 
-    .list-tip {
+    .list-past-note {
+        font-size: 20rpx;
+        color: #9A9189;
+    }
+
+    .inline-legend {
         display: flex;
         align-items: center;
-        font-size: 21rpx;
-        color: $gray;
-        background: #FFFFFF;
-        padding: 6rpx 14rpx;
-        border-radius: 999rpx;
-        border: 1rpx solid #E8E1D8;
+        gap: 16rpx;
+    }
 
-        .tip-icon {
-            margin-right: 6rpx;
-            font-size: 20rpx;
-        }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 6rpx;
+        font-size: 20rpx;
+        color: $gray;
+    }
+
+    .legend-dot {
+        width: 16rpx;
+        height: 16rpx;
+        border-radius: 5rpx;
+        &.available { background: #EAF6F2; border: 1rpx solid #9ED4C6; }
+        &.offpeak { background: #FFF3D6; border: 1rpx solid #EAC27A; }
+        &.booked { background: #F5ECEC; border: 1rpx solid #DFC1C1; }
     }
 }
 
@@ -1094,18 +1129,16 @@ page {
     background: $card-bg;
     border-radius: 22rpx;
     overflow: hidden;
-    margin-bottom: 20rpx;
+    margin-bottom: 22rpx;
     display: block;
-    box-shadow: 0 6rpx 20rpx rgba(51, 45, 40, 0.06);
+    box-shadow: 0 6rpx 18rpx rgba(34, 31, 29, 0.045);
     transition: transform 0.2s, box-shadow 0.2s;
-    border: 1rpx solid #EAE3DA;
+    border: 1rpx solid #EAE4DB;
     position: relative;
 
-    border: 2rpx solid #EAE4DB;
-
     &.is-preferred {
-        border-color: $dark;
-        box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.12);
+        border: 2rpx solid $dark;
+        box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.10);
     }
 
     &:active {
@@ -1114,7 +1147,7 @@ page {
 
     .card-img-wrap {
         width: 100%;
-        height: 296rpx;
+        height: 276rpx;
         position: relative;
         overflow: hidden;
     }
@@ -1124,14 +1157,13 @@ page {
         height: 100%;
     }
 
-    // 图片底部渐变遮罩
     .card-img-overlay {
         position: absolute;
         bottom: 0;
         left: 0;
         right: 0;
-        height: 84rpx;
-        background: linear-gradient(to top, rgba(28, 24, 20, 0.36), transparent);
+        height: 76rpx;
+        background: linear-gradient(to top, rgba(24, 21, 19, 0.30), transparent);
         pointer-events: none;
     }
 
@@ -1139,22 +1171,22 @@ page {
         position: absolute;
         top: 16rpx;
         left: 16rpx;
-        padding: 6rpx 16rpx;
+        padding: 6rpx 14rpx;
         border-radius: 10rpx;
-        font-size: 22rpx;
-        font-weight: bold;
+        font-size: 21rpx;
+        font-weight: 700;
         color: #fff;
 
         &.available {
-            background: rgba($green, 0.94);
+            background: rgba(45, 138, 116, 0.92);
         }
 
         &.partial {
-            background: rgba($gold, 0.94);
+            background: rgba(34, 31, 29, 0.78);
         }
 
         &.full {
-            background: rgba($red, 0.94);
+            background: rgba(164, 78, 78, 0.90);
         }
     }
 
@@ -1162,9 +1194,9 @@ page {
         position: absolute;
         top: 16rpx;
         right: 16rpx;
-        padding: 6rpx 16rpx;
+        padding: 6rpx 14rpx;
         border-radius: 10rpx;
-        background: rgba(201, 107, 63, 0.94);
+        background: $primary;
         color: #FFF;
         font-size: 21rpx;
         font-weight: 700;
@@ -1172,11 +1204,9 @@ page {
 
     .card-info {
         width: 100%;
-        padding: 20rpx 24rpx 22rpx;
+        padding: 20rpx 22rpx 22rpx;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        min-height: 180rpx;
         box-sizing: border-box;
     }
 
@@ -1184,6 +1214,7 @@ page {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 12rpx;
 
         .card-name {
             font-size: 32rpx;
@@ -1193,93 +1224,114 @@ page {
         }
 
         .seats-badge {
-            font-size: 22rpx;
-            color: #5C534A;
-            background: #F4EFE9;
+            flex-shrink: 0;
+            font-size: 21rpx;
+            color: #5E564F;
+            background: #F4F1EC;
             padding: 4rpx 14rpx;
             border-radius: 8rpx;
             font-weight: 600;
         }
     }
 
-    // 时段色块 - 完整营业时段
+    .card-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8rpx;
+        margin-top: 12rpx;
+
+        .tag {
+            font-size: 21rpx;
+            color: #5E564F;
+            background: #F4F1EC;
+            padding: 4rpx 12rpx;
+            border-radius: 8rpx;
+            font-weight: 600;
+            &.gaming {
+                color: #4F5CAE;
+                background: #EEF0FB;
+            }
+        }
+    }
+
+    // 降噪营业时段块：去掉重边框，柔和低饱和一眼扫空档
     .time-slots {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8rpx;
-        margin: 14rpx 0 12rpx;
+        margin-top: 14rpx;
 
         .slot-block {
-            width: 44rpx;
-            height: 40rpx;
-            border-radius: 10rpx;
+            width: 42rpx;
+            height: 36rpx;
+            border-radius: 8rpx;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20rpx;
-            font-weight: 700;
 
             &.available {
-                background: #EAF4EC;
-                color: #3D6B44;
-                border: 1rpx solid #CBE2CF;
+                background: #EAF6F2;
+                color: #2D8A74;
             }
             &.offpeak.available {
-                background: #FFF1E2;
-                color: #B95730;
-                border: 1rpx solid #F1C9A3;
+                background: #FFF3D6;
+                color: #C94B27;
             }
             &.past {
-                background: #F3F1EE;
-                color: #BDB5AD;
+                background: #F2F0EC;
+                color: #C4BDB5;
             }
             &.booked {
-                background: #F9EAE8;
-                color: #B5534F;
-                border: 1rpx solid #EED0CC;
+                background: #F5ECEC;
+                color: #BA8282;
             }
 
             .slot-hour {
-                font-size: 20rpx;
+                font-size: 19rpx;
                 font-weight: 700;
             }
         }
     }
 
-    .price-person-hint {
-        margin-top: 6rpx;
-        font-size: 21rpx;
-        color: $gray;
+    .offpeak-deal-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10rpx;
+        margin-top: 14rpx;
+        padding: 10rpx 14rpx;
+        border-radius: 10rpx;
+        background: $offpeak-bg-start;
+        border: 1rpx solid $offpeak-border;
+
+        .deal-bar-main {
+            font-size: 22rpx;
+            font-weight: 700;
+            color: $offpeak-title;
+        }
+
+        .deal-bar-win {
+            flex-shrink: 0;
+            font-size: 20rpx;
+            color: $offpeak-muted;
+        }
     }
 
-    .card-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8rpx;
-
-        .tag {
-            font-size: 21rpx;
-            color: #A64324;
-            background: #FFF2EC;
-            padding: 5rpx 14rpx;
-            border-radius: 8rpx;
-            border: 1rpx solid #F5CAB9;
-            font-weight: 600;
-            &.gaming {
-                color: $indigo;
-                background: #EEF0FB;
-                border-color: #CFD5F2;
-            }
-        }
+    .price-person-hint {
+        margin-top: 4rpx;
+        font-size: 21rpx;
+        color: $gray;
     }
 
     .card-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-top: 10rpx;
+        margin-top: 16rpx;
+        padding-top: 16rpx;
+        border-top: 1rpx solid #F1ECE5;
     }
 
     .offpeak-tag {
@@ -1768,24 +1820,23 @@ page {
 
 .card-footer { gap: 18rpx; }
 .card-price { min-width: 0; flex: 1; }
-.card-price .price-now { flex-wrap: wrap; row-gap: 10rpx; }
-.card-price .price-strike { color: #88776B; }
-.card-price .discount-badge { background: #F8E8DC; color: #9D4724; font-weight: 600; }
-.card-info .offpeak-tag { flex-direction: column; align-items: flex-start; gap: 6rpx; margin-top: 14rpx; }
-.card-info .offpeak-tag-deal { background: none; border: 0; padding: 0; font-size: 24rpx; font-weight: 600; color: #9D4724; }
-.card-info .offpeak-tag-window { margin-left: 0; font-size: 22rpx; color: #7D7066; }
+.card-price .price-now { flex-wrap: wrap; row-gap: 8rpx; }
+.card-price .price-strike { color: #ACA39A; }
+.card-price .discount-badge { background: #FFF2EC; color: #E05A36; font-weight: 700; }
 .book-btn { flex-shrink: 0; white-space: nowrap; }
 .time-popup .panel-room-info, .time-popup .panel-meta { min-width: 0; }
 .time-popup .panel-room-info { flex: 1; }
 .time-popup .panel-meta .panel-name { font-size: 28rpx; }
-.time-popup .panel-room-info .panel-meta .panel-price { font-size: 22rpx; color: #7D7066; font-weight: 400; }
+.time-popup .panel-room-info .panel-meta .panel-price { font-size: 22rpx; color: #7D746D; font-weight: 400; }
 .time-popup .panel-times { min-height: 0; }
-.time-popup .panel-footer { flex-direction: column; align-items: stretch; gap: 20rpx; }
+.time-popup .panel-footer { flex-direction: column; align-items: stretch; gap: 18rpx; }
 .time-popup .panel-footer .pf-info { position: relative; }
-.time-popup .panel-footer .pf-info .pf-count { font-size: 32rpx; color: #BC4D25; }
-.time-popup .panel-footer .pf-entry { font-size: 22rpx; color: #71645A; margin-top: 4rpx; }
+.time-popup .panel-footer .pf-info .pf-count { font-size: 32rpx; color: #E05A36; }
+.time-popup .panel-footer .pf-entry { font-size: 22rpx; color: #7D746D; margin-top: 4rpx; }
 .time-popup .panel-footer .pf-btns { display: flex; width: 100%; gap: 16rpx; }
-.time-popup .panel-footer .pf-btn { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 12rpx; text-align: center; }
-.time-popup .panel-footer .pf-btn.group { background: #FFF7EF; color: #8D5E43; border: 1rpx solid #E7D4C4; }
-.time-popup .panel-footer .pf-btn.book { background: #C9572D; color: #FFF; }
+.time-popup .panel-footer .pf-btn { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 12rpx; text-align: center; border-radius: 14rpx; }
+.time-popup .panel-footer .pf-btn.group { background: #EBF7F4; color: #2D8A74; border: 2rpx solid #2D8A74; }
+.time-popup .panel-footer .pf-btn.group.disabled { background: #F4F2EF; color: #B4ACA4; border-color: #E2DDD6; }
+.time-popup .panel-footer .pf-btn.book { background: #E05A36; color: #FFF; border: 2rpx solid #221F1D; box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.14); }
+.time-popup .panel-footer .pf-btn.book.disabled { background: #D6CFC7; border-color: #C4BDB5; box-shadow: none; }
 </style>
