@@ -10,7 +10,7 @@
 		<!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->
 		<festival-decor :theme="siteTheme" variant="header" />
 
-		<!-- 用户身份与资产 -->
+		<!-- 1. 冒险者通行证身份与资产卡 -->
 		<view class="profile-panel">
 			<view class="profile-festival-row" v-if="isNewYearTheme">
 				<view class="profile-festival-left">
@@ -19,6 +19,7 @@
 				</view>
 				<text class="profile-festival-note">喜气洋洋 · 羊眉吐气 ✦</text>
 			</view>
+
 			<view class="profile-top" v-if="hasLogin">
 				<view class="avatar-wrap" @tap="openAuthorizationModal">
 					<image class="avatar" :src="avatarUrl || '/static/missing-face.png'"></image>
@@ -27,24 +28,30 @@
 					</view>
 				</view>
 				<view class="profile-info">
-					<text class="nickname">{{ userInfo && userInfo.nickname || '游客' }}</text>
-					<view class="member-tag" :style="memberBgStyle">
-						<text class="tag-icon">{{ memberIcon }}</text>
-						<text class="tag-name">{{ memberLevelName }}</text>
+					<view class="profile-name-row">
+						<text class="nickname">{{ userInfo && userInfo.nickname || '游客' }}</text>
+						<view class="member-tag" :style="memberBgStyle">
+							<text class="tag-icon">{{ memberIcon }}</text>
+							<text class="tag-name">{{ memberLevelName }}</text>
+						</view>
 					</view>
-					<text class="member-no" v-if="hasLogin && memberNo">会员编号：{{ memberNo }}</text>
+					<view class="member-no-row" v-if="memberNo" @tap="copyMemberNo">
+						<text class="member-no">会员号 {{ memberNo }}</text>
+						<text class="member-no-copy">复制</text>
+					</view>
 				</view>
 				<view class="edit-btn" @tap="openAuthorizationModal">
 					<text>编辑</text>
 				</view>
 			</view>
+
 			<view class="profile-top guest" v-else>
 				<view class="avatar-wrap guest-avatar">
 					<image class="avatar" src="/static/missing-face.png"></image>
 				</view>
 				<view class="profile-info">
 					<text class="nickname">Hi，游客</text>
-					<text class="guest-tip">登录解锁更多功能</text>
+					<text class="guest-tip">登录领每日签到积分与搭子邀请礼</text>
 				</view>
 				<view class="login-btn" @tap="handleLogin">
 					<text>点击登录</text>
@@ -62,18 +69,86 @@
 				</view>
 			</view>
 			<view class="points-retention" v-if="hasLogin" @tap="goPointsCenter">
-				<text class="points-retention-link">积分福利 ›</text>
-				<text class="points-retention-hint">可兑换到店礼或按规则抵扣消费</text>
+				<view class="points-retention-copy">
+					<text class="points-retention-link">⚡ 积分福利</text>
+					<text class="points-retention-hint">可兑换到店礼或按规则抵扣消费</text>
+				</view>
+				<text class="points-retention-go">去兑换 ›</text>
 			</view>
 		</view>
 
-		<!-- 游客权益引导 -->
-		<view class="guest-benefit-card" v-if="!hasLogin">
-			<view class="guest-benefit-main">
-				<text class="guest-benefit-title">登录后可以解锁会员福利</text>
-				<text class="guest-benefit-sub">签到领积分、查看优惠券、邀请好友拿奖励</text>
+		<!-- 2. 每日投骰签到（提权至黄金首屏，默认展开 7 日积分棋盘） -->
+		<view :class="checkInSectionClass">
+			<view class="checkin-header">
+				<view class="checkin-title-wrap">
+					<text class="section-title">🎲 每日投骰签到</text>
+					<text :class="checkInStatusPillClass">{{ checkInHeaderPillText }}</text>
+				</view>
+				<text class="checkin-milestone-pill" v-if="checkInMilestoneHint">{{ checkInMilestoneHint }}</text>
 			</view>
-			<view class="guest-benefit-btn" @tap="handleLogin">立即登录</view>
+
+			<!-- 7 日奖励棋盘（一眼看到每一天精确积分与第 3 / 7 天大宝箱） -->
+			<view class="checkin-week-track">
+				<view
+					v-for="step in checkInBoardSteps"
+					:key="step.day"
+					:class="step.className"
+				>
+					<text class="week-step-day">{{ step.dayText }}</text>
+					<text class="week-step-icon">{{ step.icon }}</text>
+					<text class="week-step-pts">{{ step.pointsText }}</text>
+				</view>
+			</view>
+
+			<!-- 已登录行动栏 -->
+			<view :class="checkInMainClass" v-if="hasLogin">
+				<view class="mini-dice-face" @tap="doCheckIn">
+					<view
+						v-for="dot in checkInDiceDots"
+						:key="dot.key"
+						:class="dot.className"
+					></view>
+				</view>
+				<view class="checkin-copy">
+					<text class="checkin-title">{{ checkInActionTitle }}</text>
+					<text class="checkin-sub">{{ checkInActionSub }}</text>
+				</view>
+				<view class="checkin-button" @tap="doCheckIn">{{ checkInButtonText }}</view>
+			</view>
+
+			<!-- 游客签到预告栏（主动点击登录，不自动弹窗） -->
+			<view class="checkin-main guest-preview" v-else>
+				<view class="mini-dice-face">
+					<view
+						v-for="dot in checkInDiceDots"
+						:key="dot.key"
+						:class="dot.className"
+					></view>
+				</view>
+				<view class="checkin-copy">
+					<text class="checkin-title">登录领首签 +10 积分</text>
+					<text class="checkin-sub">连签3天多送+50，连签7天多送+100，可抵消费或换好物</text>
+				</view>
+				<view class="checkin-button" @tap="handleLogin">登录领</view>
+			</view>
+
+			<view class="checkin-broken" v-if="hasLogin && checkInInfo.is_broken_streak">
+				<text>连续签到已中断，今天重新投骰，连签 3 天就能拿 +50 积分宝箱！</text>
+			</view>
+
+			<view class="checkin-footer-bar" v-if="hasLogin">
+				<text class="checkin-toggle-link" @tap="toggleCheckInBoard">{{ checkInBoardToggleText }} {{ checkInBoardToggleArrow }}</text>
+				<text class="checkin-points-go" @tap="goPointsCenter">去花积分 ›</text>
+			</view>
+
+			<view class="retention-rewards" v-if="hasLogin && checkInBoardExpanded && checkInMilestonesList.length">
+				<text class="retention-rewards-label">全阶段连签宝箱</text>
+				<view class="retention-rewards-pills">
+					<text class="retention-reward-item" v-for="(m, idx) in checkInMilestonesList" :key="idx">
+						{{ m.days }}天额外 +{{ m.bonus_points }}
+					</text>
+				</view>
+			</view>
 		</view>
 
 		<!-- 已购卡包与已领优惠券集中展示，不与商城购买入口混淆 -->
@@ -105,7 +180,7 @@
 					<text class="section-title">我的订单</text>
 					<text class="section-sub">{{ hasLogin ? orderSectionHint : '登录后查看预约和门票' }}</text>
 				</view>
-				<text class="section-link" @tap="goOrderList(0)">全部订单</text>
+				<text class="section-link" @tap="goOrderList(0)">全部订单 ›</text>
 			</view>
 			<view class="order-grid">
 				<view class="order-entry pay" @tap="goOrderList(1)">
@@ -129,62 +204,82 @@
 			</view>
 		</view>
 
-		<!-- 每日签到保留轻游戏化反馈 -->
-		<view class="surface-section checkin-section" v-if="hasLogin">
-			<view class="section-head compact">
-				<view>
-					<text class="section-title">每日投骰</text>
-					<text class="section-sub">{{ checkInActionSub }}</text>
+		<!-- 4. 喊搭子一起玩 · 高转化邀请有礼双赢卡 -->
+		<view class="surface-section invite-section">
+			<view class="invite-head">
+				<view class="invite-head-left">
+					<text class="section-title">🎉 喊搭子一起玩</text>
+					<text class="invite-head-sub">好友点开首次加入，双方积分秒到账</text>
 				</view>
-				<text class="checkin-reward">{{ checkInPointsText }}</text>
+				<text class="invite-hot-badge">双方有奖</text>
 			</view>
-			<view :class="checkInMainClass">
-				<view class="mini-dice-face">
-					<view
-						v-for="dot in checkInDiceDots"
-						:key="dot.key"
-						:class="dot.className"
-					></view>
+
+			<!-- 双人具体收益对比双卡 -->
+			<view class="invite-reward-pair">
+				<view class="invite-reward-box inviter">
+					<text class="reward-role">每邀 1 位 · 你得</text>
+					<text class="reward-amount">+{{ inviterPoints }} 积分</text>
+					<text class="reward-extra-coupon" v-if="inviteCouponName">再加赠 {{ inviteCouponName }}</text>
+					<text class="reward-desc" v-else>不限人数 · 邀请越多赚越多</text>
 				</view>
-				<view class="checkin-copy">
-					<text class="checkin-title">{{ checkInActionTitle }}</text>
-					<text class="checkin-sub">坚持回访，连续签到还有额外奖励</text>
+				<text class="reward-swap">⇄</text>
+				<view class="invite-reward-box invitee">
+					<text class="reward-role">新搭子 · 好友得</text>
+					<text class="reward-amount">+{{ inviteePoints }} 积分</text>
+					<text class="reward-desc">注册即到账 · 下单可直接用</text>
 				</view>
-				<view class="checkin-button" @tap="doCheckIn">{{ checkInButtonText }}</view>
 			</view>
-			<view class="checkin-toggle" @tap="toggleCheckInBoard">
-				<text>{{ checkInBoardToggleText }}</text>
-				<text class="checkin-toggle-arrow">{{ checkInBoardToggleArrow }}</text>
+
+			<!-- 极简三步引导 -->
+			<view class="invite-steps">
+				<text class="invite-step-item">① 微信发给搭子</text>
+				<text class="invite-step-arrow">›</text>
+				<text class="invite-step-item">② 好友点开加入</text>
+				<text class="invite-step-arrow">›</text>
+				<text class="invite-step-item">③ 双方积分到账</text>
 			</view>
-			<view class="checkin-board" v-if="checkInBoardExpanded">
-				<view class="checkin-board-head">
-					<text class="checkin-board-title">7日棋盘</text>
-					<text class="checkin-board-sub">{{ checkInBoardSummary }}</text>
-				</view>
-				<view class="checkin-board-track">
-					<view
-						v-for="step in checkInBoardSteps"
-						:key="step.day"
-						:class="step.className"
-					>
-						<text class="board-step-icon">{{ step.icon }}</text>
-						<text class="board-step-day">{{ step.dayText }}</text>
-						<text class="board-step-reward" v-if="step.rewardText">{{ step.rewardText }}</text>
+
+			<!-- 已登录邀请操作区 -->
+			<view v-if="hasLogin">
+				<view class="invite-cta-row">
+					<button class="invite-share-btn" open-type="share">微信喊搭子赚 +{{ inviterPoints }} 积分</button>
+					<view class="invite-code-btn" v-if="inviteCode" @tap="copyInviteCode">
+						<text class="invite-code-val">{{ inviteCode }}</text>
+						<text class="invite-code-act">复制码</text>
 					</view>
 				</view>
+
+				<!-- 战绩 / 好友助力墙 -->
+				<view class="invite-record-bar" v-if="inviteTotalCount > 0">
+					<view class="invite-avatars" v-if="recentInvitees.length">
+						<image
+							v-for="(item, idx) in recentInvitees"
+							:key="idx"
+							class="invite-avatar-mini"
+							:src="item.avatarUrl"
+							mode="aspectFill"
+						/>
+					</view>
+					<text class="invite-record-text">已成功喊来 {{ inviteTotalCount }} 位搭子 · 累计赚取 +{{ inviteTotalPoints }} 积分</text>
+				</view>
+				<view class="invite-record-bar empty" v-else>
+					<text class="invite-record-text">约局前顺手发给开黑搭子，你赚 +{{ inviterPoints }} 积分，TA 拿 +{{ inviteePoints }} 积分～</text>
+				</view>
+
+				<!-- 老友补填邀请码入口（未绑定过别人的邀请码时展示） -->
+				<view class="invite-bind-entry" v-if="canBindInviteCode" @tap="openBindInviteModal">
+					<text class="invite-bind-text">有朋友推荐你来？点此补填邀请码立领 +{{ inviteePoints }} 积分</text>
+					<text class="invite-bind-arrow">去补填 ›</text>
+				</view>
 			</view>
-			<view class="retention-rewards" v-if="checkInBoardExpanded && checkInInfo.config && checkInInfo.config.milestones">
-				<text class="retention-rewards-label">连续签到奖励</text>
-				<text class="retention-reward-item" v-for="(m, idx) in checkInInfo.config.milestones" :key="idx">
-					{{ m.days }}天+{{ m.bonus_points }}
-				</text>
-			</view>
-			<view class="checkin-broken" v-if="checkInInfo.is_broken_streak">
-				<text>连续签到已中断，今日从第1天重新开始</text>
+
+			<!-- 游客邀请入口 -->
+			<view class="invite-guest-cta" v-else @tap="handleLogin">
+				<text>登录后生成我的专属邀请码 ›</text>
 			</view>
 		</view>
 
-		<!-- 会员成长与权益合并 -->
+		<!-- 5. 会员成长与权益（紧凑版，等级阶梯可一键展开） -->
 		<view class="surface-section member-section" v-if="hasLogin && memberConfig.length > 0">
 			<view class="section-head compact">
 				<view class="member-current">
@@ -204,8 +299,12 @@
 			<view class="member-progress">
 				<view class="member-progress-fill" :style="progressFillStyle"></view>
 			</view>
-			<text class="member-upgrade-gift" v-if="nextLevelGiftText">{{ nextLevelGiftText }}</text>
-			<view class="member-level-track">
+			<view class="member-foot-row">
+				<text class="member-upgrade-gift" v-if="nextLevelGiftText">{{ nextLevelGiftText }}</text>
+				<text class="member-upgrade-gift muted" v-else>消费累计自动升级，永久保留折扣</text>
+				<text class="member-levels-toggle" @tap="toggleMemberLevels">{{ memberLevelsToggleText }}</text>
+			</view>
+			<view class="member-level-track" v-if="memberLevelsExpanded">
 				<view v-for="lv in memberBenefitLevels" :key="lv.level" :class="lv.className">
 					<text class="member-level-icon">{{ lv.icon }}</text>
 					<text class="member-level-name">{{ lv.name }}</text>
@@ -214,7 +313,7 @@
 			</view>
 		</view>
 
-		<!-- 常用服务 -->
+		<!-- 6. 常用服务 -->
 		<view class="surface-section service-section">
 			<view class="section-head compact">
 				<view>
@@ -250,27 +349,32 @@
 			</view>
 		</view>
 
-		<!-- 邀请奖励降为次要入口 -->
-		<view class="surface-section invite-section" v-if="hasLogin">
-			<view class="invite-main">
-				<text class="invite-mark">🎉</text>
-				<view class="invite-copy">
-					<text class="invite-title">邀请有礼</text>
-					<text class="invite-desc">好友注册成功，双方都有奖励</text>
-				</view>
-				<button class="invite-share-btn" open-type="share">邀请</button>
-			</view>
-			<view class="invite-meta" v-if="inviteCode">
-				<text>邀请码 {{ inviteCode }}</text>
-				<text class="invite-copy-link" @tap="copyInviteCode">复制</text>
-				<text class="invite-count">已邀请{{ inviteInfo.total_invites || 0 }}人</text>
-			</view>
-		</view>
-
 		<view class="utility-row" @tap="goSettings">
-			<text class="utility-mark">设</text>
+			<text class="utility-mark">⚙️</text>
 			<text class="utility-text">账号与设置</text>
 			<text class="utility-arrow">›</text>
+		</view>
+
+		<!-- 补填好友邀请码弹窗 -->
+		<view class="invite-modal-mask" v-if="bindInviteVisible" @tap="closeBindInviteModal">
+			<view class="invite-modal-panel" @tap.stop>
+				<view class="invite-modal-head">
+					<text class="invite-modal-title">补填好友邀请码</text>
+					<text class="invite-modal-close" @tap="closeBindInviteModal">✕</text>
+				</view>
+				<text class="invite-modal-desc">输入朋友分享给你的 6 位邀请码，绑定成功后你立得 +{{ inviteePoints }} 积分，好友得 +{{ inviterPoints }} 积分。</text>
+				<input
+					class="invite-modal-input"
+					v-model="bindInviteCodeInput"
+					maxlength="12"
+					placeholder="请输入好友邀请码（如 A1B2C3）"
+					placeholder-class="placeholder"
+				/>
+				<view class="invite-modal-actions">
+					<view class="invite-modal-cancel" @tap="closeBindInviteModal">取消</view>
+					<view :class="bindInviteSubmitClass" @tap="submitBindInviteCode">{{ bindInviteSubmitting ? '领取中...' : '立即领取' }}</view>
+				</view>
+			</view>
 		</view>
 
 		<!-- 隐藏 canvas 用于生成专属邀请海报 -->
@@ -289,7 +393,6 @@
 		mapActions,
 		mapMutations
 	} from 'vuex';
-
 
 	export default {
 		components: { FestivalDecor },
@@ -357,23 +460,118 @@
 				if (this.userInfo && this.userInfo.invite_code) return this.userInfo.invite_code;
 				return '';
 			},
+			inviterPoints() {
+				var cfg = this.inviteInfo && this.inviteInfo.config;
+				var pts = cfg && Number(cfg.inviter_points);
+				return isFinite(pts) && pts > 0 ? pts : 100;
+			},
+			inviteePoints() {
+				var cfg = this.inviteInfo && this.inviteInfo.config;
+				var pts = cfg && Number(cfg.invitee_points);
+				return isFinite(pts) && pts > 0 ? pts : 50;
+			},
+			inviteCouponName() {
+				return (this.inviteInfo && this.inviteInfo.invite_coupon_name) || '';
+			},
+			inviteTotalCount() {
+				return Number((this.inviteInfo && this.inviteInfo.total_invites) || 0);
+			},
+			inviteTotalPoints() {
+				var serverTotal = this.inviteInfo && this.inviteInfo.total_points_earned;
+				if (serverTotal !== undefined && serverTotal !== null && isFinite(Number(serverTotal))) {
+					return Number(serverTotal);
+				}
+				return this.inviteTotalCount * this.inviterPoints;
+			},
+			recentInvitees() {
+				var list = (this.inviteInfo && Array.isArray(this.inviteInfo.invites)) ? this.inviteInfo.invites : [];
+				return list.slice(0, 5).map(function(item) {
+					var rawAvatar = item && item.avatar;
+					var parsed = (AUTH && typeof AUTH.parseAvatarUrl === 'function')
+						? AUTH.parseAvatarUrl(rawAvatar)
+						: (rawAvatar || '');
+					return {
+						nickname: (item && item.nickname) || '搭子',
+						avatarUrl: parsed || '/static/missing-face.png',
+					};
+				});
+			},
+			canBindInviteCode() {
+				return !!(this.hasLogin && this.inviteInfo && this.inviteInfo.has_used_invite_code === false);
+			},
+			bindInviteSubmitClass() {
+				return this.bindInviteSubmitting ? 'invite-modal-confirm disabled' : 'invite-modal-confirm';
+			},
 			couponAssetText() {
 				if (!this.hasLogin) return '-';
 				if (this.claimableCouponCount > 0) return '可领' + this.claimableCouponCount;
 				return String(this.unusedCouponCount || 0);
+			},
+			checkInSectionClass() {
+				if (this.hasLogin && this.checkInInfo.checked_in_today) {
+					return 'surface-section checkin-section is-done';
+				}
+				return 'surface-section checkin-section';
+			},
+			checkInStatusPillClass() {
+				if (this.hasLogin && this.checkInInfo.checked_in_today) return 'checkin-status-pill done';
+				if (this.hasLogin && Number(this.checkInInfo.current_streak || 0) > 0) return 'checkin-status-pill streak';
+				return 'checkin-status-pill';
+			},
+			checkInHeaderPillText() {
+				if (!this.hasLogin) return '天天白领积分';
+				var streak = Number(this.checkInInfo.current_streak || 0);
+				if (this.checkInInfo.checked_in_today) {
+					return streak > 0 ? '✓ 已连签 ' + streak + ' 天' : '✓ 今日已签';
+				}
+				return streak > 0 ? '🔥 已连签 ' + streak + ' 天' : '今日待投骰';
+			},
+			checkInMilestonesList() {
+				var list = this.checkInInfo && this.checkInInfo.config && this.checkInInfo.config.milestones;
+				if (Array.isArray(list) && list.length) return list;
+				return [
+					{ days: 3, bonus_points: 50 },
+					{ days: 7, bonus_points: 100 },
+					{ days: 15, bonus_points: 200 },
+					{ days: 30, bonus_points: 500 },
+				];
+			},
+			checkInMilestoneHint() {
+				if (!this.hasLogin) return '连签7天最高领 +100';
+				var nextM = this.checkInInfo && this.checkInInfo.next_milestone;
+				if (nextM && nextM.days_left > 0 && nextM.bonus_points > 0) {
+					return '再签' + nextM.days_left + '天领 +' + nextM.bonus_points + '宝箱';
+				}
+				var streak = Number(this.checkInInfo.current_streak || 0);
+				var milestones = this.checkInMilestonesList;
+				for (var i = 0; i < milestones.length; i++) {
+					var m = milestones[i];
+					if (Number(m.days) > streak && Number(m.bonus_points) > 0) {
+						return '再签' + (Number(m.days) - streak) + '天领 +' + m.bonus_points + '宝箱';
+					}
+				}
+				return '';
 			},
 			checkInPointsText() {
 				var points = this.checkInInfo.next_points || (this.checkInInfo.config && this.checkInInfo.config.daily_points) || 10;
 				return '+' + points + '积分';
 			},
 			checkInActionTitle() {
-				if (this.checkInInfo.checked_in_today) return '今日已投骰';
-				if (this.checkInInfo.can_check_in) return '投骰' + this.checkInPointsText;
-				return '明天继续';
+				if (this.checkInInfo.checked_in_today) {
+					var earned = Number(this.checkInInfo.points_earned_today || 0);
+					return earned > 0 ? '今日已领 +' + earned + ' 积分' : '今日已投骰签到';
+				}
+				if (this.checkInInfo.can_check_in) return '投骰立领 ' + this.checkInPointsText;
+				return '明天继续投骰';
 			},
 			checkInActionSub() {
-				if (this.checkInInfo.current_streak > 0) return '棋盘第' + this.checkInBoardCurrentDay + '格 · 连续' + this.checkInInfo.current_streak + '天';
-				return this.checkInInfo.can_check_in ? '投骰点亮棋盘' : '保持回访';
+				if (this.checkInInfo.checked_in_today) {
+					var tomorrow = Number(this.checkInInfo.tomorrow_points || 0);
+					return tomorrow > 0 ? '明天继续投骰可领 +' + tomorrow + ' 积分' : '坚持连签解锁大额积分宝箱';
+				}
+				var bonus = Number(this.checkInInfo.next_milestone_bonus || 0);
+				if (bonus > 0) return '今日命中连签宝箱，含额外 +' + bonus + ' 积分！';
+				return '积分可兑换到店礼或下单直接抵扣（100积分≈¥1）';
 			},
 			checkInDiceNumber() {
 				var streak = Number(this.checkInInfo.current_streak || 0);
@@ -391,32 +589,33 @@
 				return names.join(' ');
 			},
 			checkInButtonText() {
-				if (this.checkInLoading) return '投骰中';
-				if (this.checkInInfo.checked_in_today) return '已签到';
+				if (this.checkInLoading) return '投骰中...';
+				if (this.checkInInfo.checked_in_today) return '今日已签';
 				if (this.checkInInfo.can_check_in) return '投骰签到';
 				return '明天再来';
 			},
 			checkInBoardToggleText() {
-				return this.checkInBoardExpanded ? '收起7日棋盘' : '查看7日棋盘与连续奖励';
+				return this.checkInBoardExpanded ? '收起连签宝箱规则' : '查看全部连签宝箱（最高+500）';
 			},
 			checkInBoardToggleArrow() {
 				return this.checkInBoardExpanded ? '↑' : '↓';
 			},
 			checkInBoardCompletedDay() {
+				if (!this.hasLogin) return 0;
 				var raw = Number(this.checkInInfo.current_streak || 0);
 				if (raw <= 0) return 0;
 				if (!this.checkInInfo.checked_in_today && raw % 7 === 0) return 0;
 				return this.getBoardDay(raw);
 			},
 			checkInBoardCurrentDay() {
+				if (!this.hasLogin) return 1;
 				var raw = Number(this.checkInInfo.current_streak || 0);
 				if (this.checkInInfo.checked_in_today) return this.getBoardDay(raw);
 				return this.getBoardDay(raw + 1);
 			},
 			checkInMilestoneMap() {
 				var map = {};
-				var milestones = (this.checkInInfo.config && this.checkInInfo.config.milestones) || [];
-				milestones.forEach(function(item) {
+				this.checkInMilestonesList.forEach(function(item) {
 					var day = Number(item.days || 0);
 					if (day >= 1 && day <= 7) {
 						map[day] = Number(item.bonus_points || 0);
@@ -429,19 +628,31 @@
 				var completedDay = this.checkInBoardCompletedDay;
 				var currentDay = this.checkInBoardCurrentDay;
 				var milestoneMap = this.checkInMilestoneMap;
+				var preview = this.checkInInfo && Array.isArray(this.checkInInfo.week_preview) ? this.checkInInfo.week_preview : null;
+				var cfg = (this.checkInInfo && this.checkInInfo.config) || {};
+				var baseDaily = Number(cfg.daily_points || 10);
+				var incDaily = Number(cfg.daily_increment || 2);
+				var maxDaily = Number(cfg.max_daily_points || 30);
+
 				for (var day = 1; day <= 7; day += 1) {
 					var isDone = completedDay > 0 && day <= completedDay;
-					var isCurrent = day === currentDay;
-					var reward = milestoneMap[day] || 0;
-					var classes = ['board-step'];
+					var isCurrent = this.hasLogin && !this.checkInInfo.checked_in_today && day === currentDay;
+					var pItem = preview && preview[day - 1];
+					var reward = pItem ? Number(pItem.bonus_points || 0) : (milestoneMap[day] || 0);
+					var dayPts = pItem
+						? Number(pItem.points || 0)
+						: (Math.min(maxDaily, baseDaily + (day - 1) * incDaily) + reward);
+					var classes = ['week-step'];
 					if (isDone) classes.push('done');
 					if (isCurrent) classes.push('current');
 					if (reward > 0) classes.push('reward');
+					var icon = isDone ? '✓' : (day === 7 && reward > 0 ? '👑' : (reward > 0 ? '🎁' : (isCurrent ? '🎲' : '✦')));
 					steps.push({
 						day: day,
-						dayText: day + '天',
+						dayText: isCurrent ? '今天' : ('第' + day + '天'),
+						pointsText: '+' + dayPts,
 						rewardText: reward > 0 ? '+' + reward : '',
-						icon: isDone ? '✓' : (isCurrent ? '今' : (reward > 0 ? '箱' : '点')),
+						icon: icon,
 						className: classes.join(' ')
 					});
 				}
@@ -505,6 +716,9 @@
 					};
 				}.bind(this));
 			},
+			memberLevelsToggleText() {
+				return this.memberLevelsExpanded ? '收起等级权益 ↑' : '全部等级折扣 ↓';
+			},
 		},
 		data() {
 			return {
@@ -513,7 +727,11 @@
 				checkInLoading: false,
 				checkInBoardExpanded: false,
 				checkInEntryLastTrackedAt: 0,
+				memberLevelsExpanded: false,
 				inviteInfo: {},
+				bindInviteVisible: false,
+				bindInviteCodeInput: '',
+				bindInviteSubmitting: false,
 				memberConfig: [],
 				claimableCouponCount: 0,
 				unusedCouponCount: 0,
@@ -525,14 +743,14 @@
 				this.syncThemeChrome();
 			},
 		},
-			onShow() {
+		onShow() {
 			this.syncThemeChrome();
 			if (this.hasLogin) {
 				this.trackCheckInEntryView();
 				// 静默刷新用户信息（仅发一次请求，弱网不弹错误框）
 				this.getUserInfo(true).catch(function() {});
-				// 延迟生成专属邀请海报（等 userInfo 更新）
-				setTimeout(function() { this.generateInvitePoster(); }.bind(this), 500);
+				// 延迟生成专属邀请海报（等 userInfo 与 inviteInfo 更新）
+				setTimeout(function() { this.generateInvitePoster(); }.bind(this), 600);
 				// 加载签到信息和邀请信息
 				this.loadCheckInInfo();
 				this.loadInviteInfo();
@@ -575,6 +793,13 @@
 				this.handleLogin();
 				return false;
 			},
+			copyMemberNo() {
+				if (!this.memberNo) return;
+				uni.setClipboardData({
+					data: this.memberNo,
+					success: () => uni.showToast({ title: '已复制会员号', icon: 'success' })
+				});
+			},
 			goBalance() {
 				if (!this.ensureLoggedIn()) return;
 				this.navTo('/pages/user/balance/balance');
@@ -599,7 +824,6 @@
 				this.navTo('/pages/help/device');
 			},
 			goSettings() {
-				if (!this.ensureLoggedIn()) return;
 				this.navTo('/pages/user/setting/setting');
 			},
 			goGroup() {
@@ -639,6 +863,9 @@
 			},
 			toggleCheckInBoard() {
 				this.checkInBoardExpanded = !this.checkInBoardExpanded;
+			},
+			toggleMemberLevels() {
+				this.memberLevelsExpanded = !this.memberLevelsExpanded;
 			},
 			getBoardDay(rawDay) {
 				rawDay = Number(rawDay || 0);
@@ -682,7 +909,7 @@
 			},
 			async doCheckIn() {
 				if (!this.hasLogin) {
-					uni.showToast({ title: '请先登录', icon: 'none' });
+					this.handleLogin();
 					return;
 				}
 				if (this.checkInLoading) return;
@@ -692,13 +919,13 @@
 					source: 'user_center'
 				}, this.token).catch(function() {});
 				if (!this.checkInInfo.can_check_in) {
-					uni.showToast({ title: '今日已签到', icon: 'none' });
+					uni.showToast({ title: '今日已签到，明天再来领积分吧', icon: 'none' });
 					return;
 				}
 				this.checkInLoading = true;
 				try {
 					const res = await AUTH.checkIn(this.token);
-					const d = res.data;
+					const d = res && res.data;
 					if (d && d.points_earned !== undefined) {
 						this.checkInInfo.checked_in_today = true;
 						this.checkInInfo.can_check_in = false;
@@ -708,9 +935,8 @@
 							page_path: 'pages/user/user',
 							source: 'user_center'
 						}, this.token).catch(function() {});
-						this.getUserInfo();
+						this.getUserInfo(true).catch(function() {});
 						await this.loadCheckInInfo();
-						this.checkInBoardExpanded = true;
 						this.showCheckInSuccess(d);
 					} else {
 						uni.showToast({ title: (d && d.message) || '签到失败', icon: 'none' });
@@ -745,7 +971,45 @@
 					}.bind(this)
 				});
 			},
-
+			openBindInviteModal() {
+				if (!this.ensureLoggedIn()) return;
+				this.bindInviteCodeInput = '';
+				this.bindInviteVisible = true;
+			},
+			closeBindInviteModal() {
+				this.bindInviteVisible = false;
+			},
+			async submitBindInviteCode() {
+				if (this.bindInviteSubmitting) return;
+				var code = String(this.bindInviteCodeInput || '').trim().toUpperCase();
+				if (!code) {
+					uni.showToast({ title: '请输入好友的邀请码', icon: 'none' });
+					return;
+				}
+				if (this.inviteCode && code === String(this.inviteCode).toUpperCase()) {
+					uni.showToast({ title: '不能填写自己的邀请码哦', icon: 'none' });
+					return;
+				}
+				this.bindInviteSubmitting = true;
+				try {
+					const res = await AUTH.applyInviteCode(this.token, code);
+					const data = (res && res.data) || {};
+					if (res && res._status === 0 && data._status !== 1) {
+						this.bindInviteVisible = false;
+						this.bindInviteCodeInput = '';
+						var earned = Number(data.invitee_points || this.inviteePoints);
+						uni.showToast({ title: '绑定成功！+' + earned + '积分已到账', icon: 'success' });
+						this.getUserInfo(true).catch(function() {});
+						this.loadInviteInfo();
+					} else {
+						uni.showToast({ title: data.message || (res && res._reason) || '邀请码无效或已使用', icon: 'none' });
+					}
+				} catch (e) {
+					uni.showToast({ title: '绑定失败，请稍后重试', icon: 'none' });
+				} finally {
+					this.bindInviteSubmitting = false;
+				}
+			},
 			async loadInviteInfo() {
 				if (!this.hasLogin) return;
 				try {
@@ -845,7 +1109,7 @@
 				if (!this.inviteCode) return;
 				uni.setClipboardData({
 					data: this.inviteCode,
-					success: () => uni.showToast({ title: '复制成功', icon: 'success' })
+					success: () => uni.showToast({ title: '已复制邀请码，快发给搭子吧', icon: 'none' })
 				});
 			},
 			navTo(url) {
@@ -858,6 +1122,9 @@
 				this.orderCounts = { waitPay: 0, waitUse: 0 };
 				this.checkInInfo = { checked_in_today: false, current_streak: 0, can_check_in: true, points_earned_today: 0 };
 				this.checkInBoardExpanded = false;
+				this.memberLevelsExpanded = false;
+				this.bindInviteVisible = false;
+				this.bindInviteCodeInput = '';
 				this.inviteInfo = {};
 				this.claimableCouponCount = 0;
 				this.unusedCouponCount = 0;
@@ -884,18 +1151,20 @@
 					ctx.fillStyle = '#FFF8F0';
 					ctx.fillRect(0, 0, 500, 400);
 				}
-				ctx.fillStyle = 'rgba(255, 140, 66, 0.92)';
-				ctx.fillRect(42, 255, 416, 76);
+				ctx.fillStyle = 'rgba(34, 31, 29, 0.86)';
+				ctx.fillRect(32, 246, 436, 108);
+				ctx.fillStyle = '#F7D37A';
+				ctx.font = 'bold 16px sans-serif';
+				ctx.fillText('送你 +' + this.inviteePoints + ' 积分新人见面礼 · 喊你一起开黑', 52, 276);
 				ctx.fillStyle = '#FFFFFF';
+				ctx.font = 'bold 34px sans-serif';
+				ctx.fillText(code, 52, 326);
+				ctx.fillStyle = '#F3C45A';
 				ctx.font = '14px sans-serif';
-				ctx.fillText('我的专属邀请码', 60, 282);
-				ctx.fillStyle = '#FFFFFF';
-				ctx.font = '30px sans-serif';
-				ctx.fillText(code, 60, 318);
-				ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+				ctx.fillText('专属邀请码', 278, 304);
+				ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
 				ctx.font = '13px sans-serif';
-				ctx.fillText('好友首次加入', 315, 284);
-				ctx.fillText('双方都有奖励', 315, 313);
+				ctx.fillText('点开直接领 · 双方都有奖', 278, 328);
 			},
 			generateInvitePoster() {
 				var code = this.inviteCode;
@@ -950,7 +1219,7 @@
 				has_invite: !!this.inviteCode
 			}, this.token).catch(function() {});
 			return {
-				title: '我在摸鱼划水吧等你，一起来玩还有奖励！',
+				title: '送你 +' + this.inviteePoints + ' 积分新人礼！来摸鱼划水吧一起开黑/看漫 🎮',
 				imageUrl: this.shareImagePath || '/static/share_invite.jpg',
 				path: path,
 			};
@@ -964,7 +1233,7 @@
 				has_invite: !!this.inviteCode
 			}, this.token).catch(function() {});
 			return {
-				title: '还在996？快来摸鱼划水吧充电回血',
+				title: '送你 +' + this.inviteePoints + ' 积分见面礼，来摸鱼划水吧桌游/主机躺平充电 🎮',
 				imageUrl: this.shareImagePath || '/static/share_invite.jpg',
 				query: this.inviteCode
 					? 'invite_code=' + this.inviteCode
@@ -987,13 +1256,13 @@
 
 <style lang="scss">
 page {
-	background: #FFF8F0;
+	background: #F8F6F2;
 }
 
 .page-wrapper {
 	padding-top: 0;
 	min-height: 100vh;
-	padding-bottom: 32rpx;
+	padding-bottom: calc(44rpx + env(safe-area-inset-bottom));
 }
 
 .invite-poster-canvas {
@@ -1009,6 +1278,7 @@ page {
 .custom-nav {
 	background: #FFFFFF;
 	padding-top: var(--status-bar-height);
+	border-bottom: 1rpx solid #EAE4DB;
 	position: sticky;
 	top: 0;
 	z-index: 100;
@@ -1021,324 +1291,137 @@ page {
 	position: relative;
 }
 .nav-title {
-	font-size: 34rpx;
-	font-weight: bold;
-	color: #fff;
-}
-
-/* ===== 用户卡片 ===== */
-.profile-top {
-	display: flex;
-	align-items: center;
-	margin-bottom: 24rpx;
-}
-.avatar-wrap {
-	position: relative;
-	margin-right: 20rpx;
-}
-.avatar-wrap .avatar {
-	width: 100rpx;
-	height: 100rpx;
-	border-radius: 50%;
-	border: 4rpx solid #FFD8B8;
-}
-.avatar-wrap .avatar-badge {
-	position: absolute;
-	bottom: -4rpx;
-	right: -4rpx;
-	width: 40rpx;
-	height: 40rpx;
-	border-radius: 50%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border: 3rpx solid #fff;
-}
-.avatar-wrap .avatar-badge .badge-icon { font-size: 22rpx; }
-.profile-info {
-	flex: 1;
-}
-.profile-info .nickname {
-	display: block;
-	font-size: 36rpx;
-	font-weight: bold;
-	color: #5C4B3A;
-	margin-bottom: 8rpx;
-}
-.profile-info .member-tag {
-	display: inline-flex;
-	align-items: center;
-	padding: 4rpx 14rpx;
-	border-radius: 20rpx;
-}
-.profile-info .member-tag .tag-icon { font-size: 20rpx; margin-right: 6rpx; }
-.profile-info .member-tag .tag-name {
-	font-size: 20rpx;
-	color: #fff;
-	font-weight: bold;
-}
-.profile-info .member-no {
-	display: inline-block;
-	font-size: 20rpx;
-	color: #999;
-	background: #f5f5f5;
-	padding: 2rpx 10rpx;
-	border-radius: 10rpx;
-	margin-top: 6rpx;
-	margin-left: 8rpx;
-}
-.edit-btn {
-	padding: 10rpx 24rpx;
-	background: #FFF5EE;
-	border-radius: 20rpx;
-}
-.edit-btn text { font-size: 24rpx; color: #FF8C42; font-weight: bold; }
-.guest {
-	justify-content: center;
-	gap: 20rpx;
-}
-.guest-avatar {
-	margin-right: 0 !important;
-}
-.guest-tip {
-	font-size: 24rpx;
-	color: #A08B7A;
-	margin-top: 6rpx;
-	display: block;
-}
-.login-btn {
-	background: #C96B3F;
-	color: #fff;
-	padding: 14rpx 36rpx;
-	border-radius: 32rpx;
-	font-size: 26rpx;
-	font-weight: bold;
-	box-shadow: 0 4rpx 16rpx rgba(255, 140, 66, 0.25);
-}
-
-.mini-dice-face {
-	position: relative;
-	width: 44rpx;
-	height: 44rpx;
-	border-radius: 12rpx;
-	background: #FFF;
-	border: 2rpx solid #5C4B3A;
-	box-shadow: 0 5rpx 0 rgba(92,75,58,0.12), inset 0 -4rpx 0 rgba(92,75,58,0.06);
-	box-sizing: border-box;
-	flex-shrink: 0;
-}
-.mini-dice-dot {
-	position: absolute;
-	width: 7rpx;
-	height: 7rpx;
-	border-radius: 999rpx;
-	background: #5C4B3A;
-}
-.mini-dice-dot.top-left { left: 9rpx; top: 9rpx; }
-.mini-dice-dot.top-right { right: 9rpx; top: 9rpx; }
-.mini-dice-dot.middle-left { left: 9rpx; top: 19rpx; }
-.mini-dice-dot.middle-right { right: 9rpx; top: 19rpx; }
-.mini-dice-dot.center { left: 19rpx; top: 19rpx; }
-.mini-dice-dot.bottom-left { left: 9rpx; bottom: 9rpx; }
-.mini-dice-dot.bottom-right { right: 9rpx; bottom: 9rpx; }
-.checkin-board {
-	margin-top: 18rpx;
-	padding: 18rpx 14rpx 16rpx;
-	border-radius: 18rpx;
-	background: #FFFDF8;
-	border: 1rpx solid rgba(240, 230, 216, 0.8);
-}
-.checkin-board-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 14rpx;
-	margin-bottom: 14rpx;
-}
-.checkin-board-title {
-	font-size: 24rpx;
-	font-weight: bold;
-	color: #5C4B3A;
-	flex-shrink: 0;
-}
-.checkin-board-sub {
-	font-size: 20rpx;
-	color: #9B8A78;
-	text-align: right;
-	line-height: 1.3;
-}
-.checkin-board-track {
-	display: grid;
-	grid-template-columns: repeat(7, minmax(0, 1fr));
-	gap: 8rpx;
-}
-.board-step {
-	min-width: 0;
-	min-height: 86rpx;
-	border-radius: 16rpx;
-	background: #F7F1E8;
-	border: 1rpx solid rgba(92,75,58,0.08);
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	padding: 6rpx 2rpx;
-	box-sizing: border-box;
-}
-.board-step.done {
-	background: #EAF7EC;
-	border-color: rgba(74,154,74,0.18);
-}
-.board-step.current {
-	border-color: #FF8C42;
-	box-shadow: 0 6rpx 16rpx rgba(255,140,66,0.14);
-}
-.board-step.reward {
-	background: #FFF5E5;
-}
-.board-step.reward.done {
-	background: #F4FBF0;
-}
-.board-step-icon {
-	font-size: 20rpx;
-	font-weight: bold;
-	color: #FF8C42;
-	line-height: 1.1;
-}
-.board-step.done .board-step-icon {
-	color: #4A9A4A;
-}
-.board-step-day {
-	font-size: 18rpx;
-	color: #6B5B4B;
-	line-height: 1.2;
-	margin-top: 5rpx;
-}
-.board-step-reward {
-	font-size: 17rpx;
-	color: #FF8C42;
-	line-height: 1.15;
-	margin-top: 3rpx;
-}
-.retention-rewards {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 10rpx;
-	margin-top: 16rpx;
-	padding-top: 16rpx;
-	border-top: 1rpx solid #F0E6D8;
-}
-.retention-rewards-label {
-	font-size: 21rpx;
-	color: #A09080;
-}
-.retention-reward-item {
-	font-size: 21rpx;
-	color: #FF8C42;
-	background: #FFF5EE;
-	padding: 4rpx 10rpx;
-	border-radius: 18rpx;
-}
-
-@keyframes mini-dice-roll {
-	0% { transform: rotate(0deg) scale(1); }
-	50% { transform: rotate(10deg) scale(1.06); }
-	100% { transform: rotate(0deg) scale(1); }
-}
-
-/* ===== 个人中心 · 基地冒险者通行证风格 ===== */
-page {
-	background: #F8F6F2;
-}
-
-.page-wrapper {
-	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
-}
-
-.custom-nav {
-	background: #FFFFFF;
-	border-bottom: 1rpx solid #EAE4DB;
-	box-shadow: none;
-}
-
-.nav-title {
-	color: #221F1D;
 	font-size: 32rpx;
 	font-weight: 800;
+	color: #221F1D;
 }
 
+/* ===== 1. 冒险者通行证身份卡 ===== */
 .profile-panel {
 	margin: 18rpx 24rpx 20rpx;
 	border-radius: 24rpx;
 	background: linear-gradient(135deg, #272321 0%, #3A322D 100%);
 	border: 2rpx solid #221F1D;
 	box-shadow: 0 8rpx 0 rgba(34, 31, 29, 0.14);
-	padding: 30rpx 26rpx 24rpx;
+	padding: 28rpx 26rpx 22rpx;
 }
 
-.profile-panel .profile-top {
-	margin-bottom: 0;
+.profile-top {
+	display: flex;
+	align-items: center;
+}
+.profile-top.guest {
+	gap: 18rpx;
 }
 
-.profile-panel .profile-info {
-	min-width: 0;
+.avatar-wrap {
+	position: relative;
+	margin-right: 20rpx;
+	flex-shrink: 0;
 }
-
-.profile-panel .avatar-wrap .avatar {
+.guest-avatar {
+	margin-right: 0;
+}
+.avatar-wrap .avatar {
 	width: 96rpx;
 	height: 96rpx;
-	border-color: rgba(255, 255, 255, 0.9);
+	border-radius: 50%;
+	border: 4rpx solid rgba(255, 255, 255, 0.9);
 }
-
-.profile-panel .avatar-wrap .avatar-badge {
-	border-color: #272321;
+.avatar-wrap .avatar-badge {
+	position: absolute;
+	bottom: -4rpx;
+	right: -4rpx;
+	width: 38rpx;
+	height: 38rpx;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 3rpx solid #272321;
 }
+.avatar-wrap .avatar-badge .badge-icon { font-size: 20rpx; }
 
-.profile-panel .profile-info .nickname {
+.profile-info {
+	flex: 1;
+	min-width: 0;
+}
+.profile-name-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10rpx;
+}
+.profile-info .nickname {
 	color: #FFFFFF;
 	font-size: 34rpx;
 	font-weight: 800;
-	max-width: 300rpx;
+	max-width: 280rpx;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+.member-tag {
+	display: inline-flex;
+	align-items: center;
+	padding: 3rpx 12rpx;
+	border-radius: 999rpx;
+}
+.member-tag .tag-icon { font-size: 18rpx; margin-right: 4rpx; }
+.member-tag .tag-name { font-size: 19rpx; color: #FFFFFF; font-weight: 700; }
 
-.profile-panel .profile-info .member-no {
-	color: rgba(255, 255, 255, 0.78);
+.member-no-row {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	margin-top: 8rpx;
+	padding: 3rpx 12rpx;
+	border-radius: 999rpx;
 	background: rgba(255, 255, 255, 0.12);
-	margin-left: 0;
+}
+.member-no {
+	font-size: 20rpx;
+	color: rgba(255, 255, 255, 0.82);
+}
+.member-no-copy {
+	font-size: 19rpx;
+	color: #F7D37A;
+	font-weight: 700;
 }
 
-.profile-panel .edit-btn {
+.guest-tip {
+	display: block;
+	margin-top: 6rpx;
+	font-size: 22rpx;
+	color: rgba(255, 255, 255, 0.78);
+}
+
+.edit-btn {
+	flex-shrink: 0;
+	padding: 10rpx 22rpx;
 	background: rgba(255, 255, 255, 0.14);
 	border-radius: 12rpx;
 }
+.edit-btn text { font-size: 23rpx; color: #FFFFFF; font-weight: 700; }
 
-.profile-panel .edit-btn text {
-	color: #FFFFFF;
-}
-
-.profile-panel .guest-tip {
-	color: rgba(255, 255, 255, 0.76);
-}
-
-.profile-panel .login-btn {
+.login-btn {
+	flex-shrink: 0;
 	background: #E05A36;
-	border: 2rpx solid #FFF;
+	border: 2rpx solid #FFFFFF;
+	color: #FFFFFF;
+	padding: 12rpx 28rpx;
 	border-radius: 14rpx;
-	box-shadow: none;
+	font-size: 25rpx;
+	font-weight: 800;
 }
 
 .asset-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	margin-top: 26rpx;
-	padding-top: 22rpx;
-	border-top: 1rpx solid rgba(255, 255, 255, 0.16);
+	margin-top: 24rpx;
+	padding-top: 20rpx;
+	border-top: 1rpx solid rgba(255, 255, 255, 0.14);
 }
-
 .asset-item {
 	position: relative;
 	display: flex;
@@ -1346,61 +1429,70 @@ page {
 	align-items: center;
 	justify-content: center;
 	min-width: 0;
-	min-height: 76rpx;
+	min-height: 74rpx;
 }
-
 .asset-item:not(:last-child)::after {
 	content: '';
 	position: absolute;
 	right: 0;
-	top: 12rpx;
+	top: 10rpx;
 	width: 1rpx;
-	height: 48rpx;
+	height: 46rpx;
 	background: rgba(255, 255, 255, 0.14);
 }
-
 .asset-value {
-	max-width: 150rpx;
-	font-size: 30rpx;
-	font-weight: 700;
+	max-width: 180rpx;
+	font-size: 32rpx;
+	font-weight: 800;
 	color: #FFFFFF;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-
-.asset-value.small {
-	font-size: 25rpx;
-}
-
 .asset-label {
-	margin-top: 6rpx;
+	margin-top: 4rpx;
 	font-size: 21rpx;
 	color: rgba(255, 255, 255, 0.7);
 }
 
 .points-retention {
 	display: flex;
-	flex-direction: column;
-	gap: 8rpx;
-	margin-top: 20rpx;
-	padding-top: 18rpx;
-	border-top: 1rpx solid rgba(255, 255, 255, 0.16);
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-top: 18rpx;
+	padding-top: 16rpx;
+	border-top: 1rpx solid rgba(255, 255, 255, 0.14);
 }
-
+.points-retention-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+	min-width: 0;
+}
 .points-retention-link {
 	font-size: 23rpx;
-	color: #FFFFFF;
+	font-weight: 700;
+	color: #F7D37A;
 }
-
 .points-retention-hint {
+	font-size: 20rpx;
+	color: rgba(255, 255, 255, 0.72);
+}
+.points-retention-go {
+	flex-shrink: 0;
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
+	background: rgba(247, 211, 122, 0.18);
+	color: #F7D37A;
 	font-size: 21rpx;
-	color: rgba(255, 255, 255, 0.7);
+	font-weight: 700;
 }
 
+/* ===== 通用手绘风卡片 ===== */
 .surface-section {
-	margin: 0 24rpx 18rpx;
-	padding: 26rpx 24rpx;
+	margin: 0 24rpx 20rpx;
+	padding: 24rpx;
 	background: #FFFFFF;
 	border: 2rpx solid #EAE4DB;
 	border-radius: 22rpx;
@@ -1411,41 +1503,326 @@ page {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 20rpx;
-	margin-bottom: 22rpx;
-}
-
-.section-head > view {
-	min-width: 0;
-}
-
-.section-head.compact {
+	gap: 18rpx;
 	margin-bottom: 18rpx;
 }
-
+.section-head.compact {
+	margin-bottom: 16rpx;
+}
 .section-title {
 	display: block;
 	font-size: 29rpx;
-	font-weight: 700;
-	color: #332D28;
+	font-weight: 800;
+	color: #221F1D;
 }
-
 .section-sub {
 	display: block;
-	margin-top: 5rpx;
+	margin-top: 4rpx;
 	font-size: 21rpx;
-	line-height: 1.35;
 	color: #8B8178;
 }
-
 .section-link {
 	flex-shrink: 0;
 	font-size: 23rpx;
-	color: #4E7754;
+	font-weight: 700;
+	color: #2D8A74;
 }
 
-.order-section {
-	padding: 26rpx 24rpx;
+/* ===== 2. 黄金首屏 · 每日投骰签到卡 ===== */
+.checkin-section {
+	background: linear-gradient(155deg, #FFFDF9 0%, #FFF5EA 100%);
+	border: 2rpx solid #221F1D;
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.09);
+}
+.checkin-section.is-done {
+	background: linear-gradient(155deg, #FFFFFF 0%, #F4FBF7 100%);
+	border-color: #B9DEC9;
+	box-shadow: 0 4rpx 14rpx rgba(45, 138, 116, 0.06);
+}
+
+.checkin-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10rpx;
+	margin-bottom: 16rpx;
+}
+.checkin-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+.checkin-status-pill {
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: #FFF0E7;
+	color: #D44F2A;
+	font-size: 20rpx;
+	font-weight: 800;
+}
+.checkin-status-pill.streak {
+	background: #FFF4D4;
+	color: #A65E0E;
+}
+.checkin-status-pill.done {
+	background: #E4F5EC;
+	color: #23765C;
+}
+.checkin-milestone-pill {
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+	background: #F4C457;
+	border: 1.5rpx solid #221F1D;
+	color: #221F1D;
+	font-size: 19rpx;
+	font-weight: 800;
+}
+
+/* 7 日积分棋盘（紧凑单行 7 格） */
+.checkin-week-track {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 8rpx;
+	margin-bottom: 18rpx;
+}
+.week-step {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 10rpx 4rpx;
+	border-radius: 14rpx;
+	background: #FFFFFF;
+	border: 1.5rpx solid #EDE5DC;
+	gap: 4rpx;
+}
+.week-step.reward {
+	background: #FFF9E6;
+	border-color: #F0CA6E;
+}
+.week-step.done {
+	background: #E8F6EE;
+	border-color: #9BD4B6;
+}
+.week-step.current {
+	background: #FFF0E7;
+	border: 2rpx solid #E05A36;
+	box-shadow: 0 3rpx 8rpx rgba(224, 90, 54, 0.16);
+}
+.week-step-day {
+	font-size: 18rpx;
+	font-weight: 700;
+	color: #8A7E73;
+	line-height: 1.2;
+}
+.week-step.current .week-step-day { color: #E05A36; }
+.week-step.done .week-step-day { color: #2D8A74; }
+
+.week-step-icon {
+	font-size: 22rpx;
+	line-height: 1.2;
+}
+.week-step.done .week-step-icon {
+	color: #2D8A74;
+	font-weight: 900;
+}
+
+.week-step-pts {
+	font-size: 19rpx;
+	font-weight: 800;
+	color: #463D36;
+	line-height: 1.1;
+}
+.week-step.reward .week-step-pts { color: #C26B0E; }
+.week-step.current .week-step-pts { color: #E05A36; }
+.week-step.done .week-step-pts { color: #2D8A74; }
+
+.checkin-main {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	padding: 16rpx 18rpx;
+	border-radius: 16rpx;
+	background: #FFFFFF;
+	border: 1.5rpx solid #F0E6DA;
+}
+.checkin-main.loading .mini-dice-face {
+	animation: mini-dice-roll 0.45s ease-in-out infinite;
+}
+.checkin-main.done .mini-dice-face {
+	border-color: #2D8A74;
+	box-shadow: 0 4rpx 0 rgba(45, 138, 116, 0.16);
+}
+.checkin-main.done .mini-dice-dot {
+	background: #2D8A74;
+}
+
+.mini-dice-face {
+	position: relative;
+	flex-shrink: 0;
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 14rpx;
+	background: #FFFDF8;
+	border: 2rpx solid #221F1D;
+	box-shadow: 0 5rpx 0 rgba(34, 31, 29, 0.14);
+	box-sizing: border-box;
+}
+.mini-dice-dot {
+	position: absolute;
+	width: 8rpx;
+	height: 8rpx;
+	border-radius: 999rpx;
+	background: #221F1D;
+}
+.mini-dice-dot.top-left { left: 11rpx; top: 11rpx; }
+.mini-dice-dot.top-right { right: 11rpx; top: 11rpx; }
+.mini-dice-dot.middle-left { left: 11rpx; top: 22rpx; }
+.mini-dice-dot.middle-right { right: 11rpx; top: 22rpx; }
+.mini-dice-dot.center { left: 22rpx; top: 22rpx; }
+.mini-dice-dot.bottom-left { left: 11rpx; bottom: 11rpx; }
+.mini-dice-dot.bottom-right { right: 11rpx; bottom: 11rpx; }
+
+.checkin-copy {
+	flex: 1;
+	min-width: 0;
+}
+.checkin-title {
+	display: block;
+	font-size: 27rpx;
+	font-weight: 800;
+	color: #221F1D;
+}
+.checkin-sub {
+	display: block;
+	margin-top: 4rpx;
+	font-size: 20rpx;
+	line-height: 1.4;
+	color: #7D746D;
+}
+
+.checkin-button {
+	flex-shrink: 0;
+	min-width: 136rpx;
+	height: 66rpx;
+	padding: 0 22rpx;
+	border-radius: 14rpx;
+	box-sizing: border-box;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
+	box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
+	color: #FFFFFF;
+	font-size: 23rpx;
+	font-weight: 800;
+	line-height: 62rpx;
+	text-align: center;
+}
+.checkin-main.done .checkin-button {
+	background: #E4F5EC;
+	border-color: #2D8A74;
+	box-shadow: none;
+	color: #23765C;
+}
+
+.checkin-broken {
+	margin-top: 14rpx;
+	padding: 10rpx 14rpx;
+	border-radius: 10rpx;
+	background: #FFF0E7;
+	color: #A63C1E;
+	font-size: 21rpx;
+	font-weight: 600;
+}
+
+.checkin-footer-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 14rpx;
+	padding-top: 12rpx;
+	border-top: 1rpx dashed #E8DFD5;
+}
+.checkin-toggle-link {
+	font-size: 21rpx;
+	color: #7D746D;
+	font-weight: 600;
+}
+.checkin-points-go {
+	font-size: 22rpx;
+	color: #E05A36;
+	font-weight: 800;
+}
+
+.retention-rewards {
+	margin-top: 12rpx;
+	padding: 12rpx 14rpx;
+	border-radius: 12rpx;
+	background: #FFFDF8;
+	border: 1rpx solid #EFE6DC;
+}
+.retention-rewards-label {
+	display: block;
+	font-size: 20rpx;
+	color: #8B8178;
+	margin-bottom: 8rpx;
+}
+.retention-rewards-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8rpx;
+}
+.retention-reward-item {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #B45309;
+	background: #FFF5DA;
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+}
+
+/* ===== 3. 我的权益 & 我的订单 ===== */
+.service-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14rpx;
+}
+.rights-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.service-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 20rpx 12rpx;
+	border-radius: 16rpx;
+	background: #FAF8F5;
+	border: 1.5rpx solid #EFE9E1;
+	text-align: center;
+}
+.service-mark {
+	width: 58rpx;
+	height: 58rpx;
+	border-radius: 14rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 30rpx;
+	margin-bottom: 10rpx;
+}
+.service-mark.orange { background: #FFF0E7; }
+.service-mark.green { background: #EBF7F4; }
+.service-mark.blue { background: #EEF0FB; }
+.service-name {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #221F1D;
+}
+.rights-hint {
+	margin-top: 4rpx;
+	font-size: 19rpx;
+	color: #8B8178;
 }
 
 .order-grid {
@@ -1453,494 +1830,479 @@ page {
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 12rpx;
 }
-
 .order-entry {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	min-width: 0;
 	min-height: 112rpx;
-	transition: opacity 0.15s, transform 0.15s;
+	border-radius: 14rpx;
+	background: #FAF8F5;
 }
-
-.order-entry:active {
-	opacity: 0.75;
-	transform: scale(0.97);
-}
-
 .order-entry-mark {
 	width: 54rpx;
 	height: 54rpx;
 	line-height: 54rpx;
 	text-align: center;
-	border-radius: 10rpx;
-	background: #F2F0ED;
-	color: #6F675F;
-	font-size: 23rpx;
-	font-weight: 700;
+	border-radius: 12rpx;
+	background: #F1ECE5;
+	font-size: 26rpx;
 }
-
-.order-entry.pay .order-entry-mark {
-	background: #FFF0E7;
-	color: #C96B3F;
-}
-
-.order-entry.use .order-entry-mark {
-	background: #EAF4EC;
-	color: #4E7754;
-}
-
+.order-entry.pay .order-entry-mark { background: #FFF0E7; }
+.order-entry.use .order-entry-mark { background: #EBF7F4; }
 .order-entry-label {
-	margin-top: 10rpx;
+	margin-top: 8rpx;
 	font-size: 22rpx;
-	color: #554E47;
-	white-space: nowrap;
+	font-weight: 600;
+	color: #463E37;
 }
-
 .order-entry-count {
 	position: absolute;
-	top: 0;
-	right: 10rpx;
+	top: 6rpx;
+	right: 12rpx;
 	min-width: 30rpx;
 	height: 30rpx;
 	padding: 0 7rpx;
 	border-radius: 15rpx;
-	box-sizing: border-box;
-	background: #C96B3F;
+	background: #E05A36;
 	color: #FFFFFF;
 	font-size: 18rpx;
+	font-weight: 700;
 	line-height: 30rpx;
 	text-align: center;
 }
 
-.checkin-reward {
-	flex-shrink: 0;
-	padding: 6rpx 12rpx;
-	border-radius: 8rpx;
-	background: #FFF0E7;
-	color: #C96B3F;
-	font-size: 21rpx;
-	font-weight: 700;
+/* ===== 4. 高转化邀请有礼双赢卡 ===== */
+.invite-section {
+	background: linear-gradient(155deg, #FFFDF9 0%, #FFF3EC 100%);
+	border: 2rpx solid #221F1D;
+	box-shadow: 4rpx 4rpx 0 rgba(34, 31, 29, 0.09);
 }
 
-.checkin-main {
+.invite-head {
 	display: flex;
-	align-items: center;
-	gap: 16rpx;
-	min-height: 90rpx;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-bottom: 16rpx;
 }
-
-.checkin-main.loading .mini-dice-face {
-	animation: mini-dice-roll 0.52s ease-in-out infinite;
+.invite-head-sub {
+	display: block;
+	margin-top: 4rpx;
+	font-size: 21rpx;
+	color: #7D746D;
 }
-
-.checkin-main.done .mini-dice-face {
-	border-color: #4E7754;
-	box-shadow: 0 4rpx 0 rgba(78, 119, 84, 0.16);
-}
-
-.checkin-main.done .mini-dice-dot {
-	background: #4E7754;
-}
-
-.mini-dice-face {
+.invite-hot-badge {
 	flex-shrink: 0;
-	width: 48rpx;
-	height: 48rpx;
-	border-radius: 10rpx;
-	border-color: #332D28;
-	box-shadow: 0 4rpx 0 rgba(51, 45, 40, 0.12);
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+	background: #E05A36;
+	color: #FFFFFF;
+	font-size: 20rpx;
+	font-weight: 800;
 }
 
-.checkin-copy {
+.invite-reward-pair {
+	display: flex;
+	align-items: stretch;
+	gap: 10rpx;
+	margin-bottom: 14rpx;
+}
+.invite-reward-box {
 	flex: 1;
 	min-width: 0;
-}
-
-.checkin-title {
-	display: block;
-	font-size: 26rpx;
-	font-weight: 700;
-	color: #332D28;
-}
-
-.checkin-sub {
-	display: block;
-	margin-top: 5rpx;
-	font-size: 20rpx;
-	line-height: 1.35;
-	color: #8B8178;
-}
-
-.checkin-button {
-	flex-shrink: 0;
-	min-width: 122rpx;
-	height: 60rpx;
-	padding: 0 18rpx;
-	border-radius: 12rpx;
-	box-sizing: border-box;
-	background: #E05A36;
-	border: 2rpx solid #221F1D;
-	color: #FFFFFF;
-	font-size: 22rpx;
-	font-weight: 700;
-	line-height: 56rpx;
+	padding: 16rpx 14rpx;
+	border-radius: 16rpx;
+	background: #FFFFFF;
+	border: 1.5rpx solid #EFE3D8;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 	text-align: center;
 }
-
-.checkin-main.done .checkin-button {
-	background: #E8E4DF;
-	color: #777069;
+.invite-reward-box.inviter {
+	background: #FFF9F3;
+	border-color: #F2C4AD;
+}
+.invite-reward-box.invitee {
+	background: #F4FBF8;
+	border-color: #BEE4D4;
+}
+.reward-role {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #7D746D;
+}
+.reward-amount {
+	margin-top: 6rpx;
+	font-size: 36rpx;
+	font-weight: 900;
+	color: #E05A36;
+	line-height: 1.15;
+}
+.invite-reward-box.invitee .reward-amount {
+	color: #2D8A74;
+}
+.reward-extra-coupon {
+	margin-top: 6rpx;
+	padding: 2rpx 10rpx;
+	border-radius: 999rpx;
+	background: #FFF0E7;
+	color: #C82829;
+	font-size: 18rpx;
+	font-weight: 800;
+}
+.reward-desc {
+	margin-top: 6rpx;
+	font-size: 19rpx;
+	color: #8B8178;
+	line-height: 1.3;
+}
+.reward-swap {
+	align-self: center;
+	font-size: 24rpx;
+	font-weight: 800;
+	color: #B4A89E;
+	flex-shrink: 0;
 }
 
-.checkin-toggle {
+.invite-steps {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-top: 18rpx;
-	padding-top: 18rpx;
-	border-top: 1rpx solid #EEEAE5;
-	font-size: 22rpx;
-	color: #4E7754;
+	padding: 10rpx 14rpx;
+	border-radius: 12rpx;
+	background: rgba(255, 255, 255, 0.85);
+	margin-bottom: 16rpx;
+}
+.invite-step-item {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #5C5148;
+}
+.invite-step-arrow {
+	font-size: 20rpx;
+	color: #C0B4A9;
 }
 
-.checkin-toggle-arrow {
+.invite-cta-row {
+	display: flex;
+	align-items: stretch;
+	gap: 12rpx;
+}
+.invite-share-btn {
+	flex: 1.5;
+	min-width: 0;
+	height: 78rpx !important;
+	line-height: 74rpx !important;
+	margin: 0 !important;
+	padding: 0 18rpx !important;
+	border-radius: 16rpx !important;
+	background: #E05A36 !important;
+	border: 2rpx solid #221F1D !important;
+	box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
+	color: #FFFFFF !important;
+	font-size: 25rpx !important;
+	font-weight: 800 !important;
+}
+.invite-share-btn::after { border: none; }
+
+.invite-code-btn {
+	flex: 1;
+	min-width: 0;
+	height: 78rpx;
+	padding: 0 12rpx;
+	border-radius: 16rpx;
+	background: #FFFDF8;
+	border: 2rpx solid #221F1D;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+.invite-code-val {
 	font-size: 24rpx;
+	font-weight: 900;
+	color: #221F1D;
+	letter-spacing: 2rpx;
+	line-height: 1.15;
+}
+.invite-code-act {
+	font-size: 18rpx;
+	color: #E05A36;
+	font-weight: 700;
+	line-height: 1.2;
 }
 
-.checkin-board {
-	margin-top: 18rpx;
-	padding: 18rpx 12rpx;
-	border-radius: 8rpx;
-	background: #FAF8F5;
-	border-color: #ECE7E1;
+.invite-record-bar {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	margin-top: 14rpx;
+	padding: 12rpx 14rpx;
+	border-radius: 12rpx;
+	background: #FFFFFF;
+	border: 1rpx solid #EFE5DA;
 }
-
-.checkin-broken {
-	margin: 16rpx 0 0;
-	padding: 12rpx 16rpx;
-	border-radius: 8rpx;
-	background: #FFF0E7;
-	color: #9C4E2D;
+.invite-avatars {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+.invite-avatar-mini {
+	width: 36rpx;
+	height: 36rpx;
+	border-radius: 50%;
+	border: 2rpx solid #FFFFFF;
+	margin-left: -10rpx;
+	background: #EEE;
+}
+.invite-avatar-mini:first-child { margin-left: 0; }
+.invite-record-text {
+	flex: 1;
+	min-width: 0;
 	font-size: 21rpx;
-	text-align: left;
+	color: #5C5148;
+	font-weight: 600;
+	line-height: 1.4;
 }
 
+.invite-bind-entry {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10rpx;
+	margin-top: 12rpx;
+	padding: 12rpx 14rpx;
+	border-radius: 12rpx;
+	background: #EEF8F4;
+	border: 1rpx dashed #7AC2A7;
+}
+.invite-bind-text {
+	flex: 1;
+	font-size: 21rpx;
+	font-weight: 700;
+	color: #1F6854;
+}
+.invite-bind-arrow {
+	flex-shrink: 0;
+	font-size: 21rpx;
+	font-weight: 800;
+	color: #2D8A74;
+}
+
+.invite-guest-cta {
+	height: 76rpx;
+	border-radius: 16rpx;
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
+	box-shadow: 0 4rpx 0 rgba(34, 31, 29, 0.16);
+	color: #FFFFFF;
+	font-size: 25rpx;
+	font-weight: 800;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* ===== 5. 会员成长卡（紧凑版） ===== */
 .member-current {
 	display: flex;
 	align-items: center;
 	gap: 14rpx;
-	min-width: 0;
 }
-
 .member-current-mark {
-	flex-shrink: 0;
-	width: 52rpx;
-	height: 52rpx;
-	border-radius: 10rpx;
-	color: #FFFFFF;
-	font-size: 25rpx;
-	line-height: 52rpx;
-	text-align: center;
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 14rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 28rpx;
 }
-
 .member-discount {
-	flex-shrink: 0;
-	padding: 6rpx 14rpx;
-	border-radius: 8rpx;
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
 	color: #FFFFFF;
 	font-size: 22rpx;
-	font-weight: 700;
+	font-weight: 800;
 }
-
 .member-progress-head {
 	display: flex;
-	align-items: center;
 	justify-content: space-between;
-	gap: 16rpx;
+	font-size: 22rpx;
+	color: #6B6158;
 	margin-bottom: 10rpx;
-	font-size: 21rpx;
-	color: #766E66;
 }
-
 .member-progress {
-	height: 10rpx;
-	border-radius: 5rpx;
-	background: #ECE8E3;
+	height: 14rpx;
+	border-radius: 999rpx;
+	background: #EFE9E1;
 	overflow: hidden;
 }
-
 .member-progress-fill {
 	height: 100%;
-	border-radius: 5rpx;
-	transition: width 0.45s ease;
+	border-radius: 999rpx;
+	transition: width 0.3s ease;
 }
-
-.member-upgrade-gift {
-	display: block;
-	margin-top: 12rpx;
-	font-size: 21rpx;
-	line-height: 1.5;
-	color: #B25B32;
-}
-
-.member-level-track {
-	display: flex;
-	gap: 8rpx;
-	margin-top: 20rpx;
-}
-
-.member-level-track .vip-level {
-	flex: 1;
-	min-width: 0;
-	min-height: 92rpx;
-	padding: 10rpx 4rpx;
-	border-radius: 8rpx;
-	background: #F5F3F0;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	opacity: 0.55;
-	box-sizing: border-box;
-}
-
-.member-level-track .vip-level.active {
-	background: #EEF5EF;
-	opacity: 1;
-}
-
-.member-level-icon {
-	font-size: 24rpx;
-}
-
-.member-level-name,
-.member-level-discount {
-	max-width: 100%;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.member-level-name {
-	margin-top: 4rpx;
-	font-size: 19rpx;
-	color: #554E47;
-}
-
-.member-level-discount {
-	margin-top: 2rpx;
-	font-size: 18rpx;
-	font-weight: 700;
-	color: #4E7754;
-}
-
-.service-grid {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	border-top: 1rpx solid #EEEAE5;
-	border-left: 1rpx solid #EEEAE5;
-}
-
-.rights-grid {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.rights-hint {
-	margin: 8rpx 12rpx 14rpx;
-	font-size: 20rpx;
-	color: #817B73;
-	text-align: center;
-}
-
-.service-item {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	min-width: 0;
-	min-height: 126rpx;
-	border-right: 1rpx solid #EEEAE5;
-	border-bottom: 1rpx solid #EEEAE5;
-	transition: background 0.15s;
-}
-
-.service-item:active {
-	background: #F8F6F3;
-}
-
-.service-mark,
-.invite-mark,
-.utility-mark {
-	display: inline-block;
-	width: 44rpx;
-	height: 44rpx;
-	border-radius: 8rpx;
-	font-size: 21rpx;
-	font-weight: 700;
-	line-height: 44rpx;
-	text-align: center;
-}
-
-.service-mark.orange,
-.invite-mark {
-	background: #FFF0E7;
-	color: #C96B3F;
-}
-
-.service-mark.green {
-	background: #EAF4EC;
-	color: #4E7754;
-}
-
-.service-mark.blue,
-.utility-mark {
-	background: #EAF1F5;
-	color: #557A95;
-}
-
-.service-name {
-	margin-top: 10rpx;
-	font-size: 22rpx;
-	color: #554E47;
-	white-space: nowrap;
-}
-
-.invite-main {
-	display: flex;
-	align-items: center;
-	gap: 14rpx;
-}
-
-.invite-copy {
-	flex: 1;
-	min-width: 0;
-}
-
-.invite-title {
-	display: block;
-	font-size: 27rpx;
-	font-weight: 700;
-	color: #332D28;
-}
-
-.invite-desc {
-	display: block;
-	margin-top: 4rpx;
-	font-size: 21rpx;
-	color: #8B8178;
-}
-
-.invite-share-btn {
-	flex-shrink: 0;
-	width: 112rpx;
-	height: 58rpx;
-	margin: 0;
-	padding: 0;
-	border-radius: 10rpx;
-	background: #C96B3F;
-	color: #FFFFFF;
-	font-size: 22rpx;
-	font-weight: 700;
-	line-height: 58rpx;
-}
-
-.invite-share-btn::after {
-	border: 0;
-}
-
-.invite-meta {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 14rpx;
-	margin-top: 18rpx;
-	padding-top: 16rpx;
-	border-top: 1rpx solid #EEEAE5;
-	font-size: 21rpx;
-	color: #8B8178;
-}
-
-.invite-copy-link {
-	color: #C96B3F;
-	font-weight: 700;
-}
-
-.invite-count {
-	margin-left: auto;
-	color: #8B8178;
-}
-
-.utility-row {
-	display: flex;
-	align-items: center;
-	gap: 14rpx;
-	min-height: 88rpx;
-	padding: 0 24rpx;
-	background: #FFFFFF;
-	border-top: 1rpx solid #ECE7E1;
-	border-bottom: 1rpx solid #ECE7E1;
-}
-
-.utility-text {
-	flex: 1;
-	font-size: 25rpx;
-	color: #554E47;
-}
-
-.utility-arrow {
-	font-size: 32rpx;
-	color: #AAA39C;
-}
-
-.guest-benefit-card {
-	margin: 0 0 16rpx;
-	padding: 24rpx;
+.member-foot-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 18rpx;
-	border-radius: 0;
-	box-shadow: none;
-	border: 0;
-	border-bottom: 1rpx solid #ECE7E1;
-	background: #FFFFFF;
+	gap: 12rpx;
+	margin-top: 12rpx;
 }
-
-.guest-benefit-main {
+.member-upgrade-gift {
 	flex: 1;
-	min-width: 0;
-}
-
-.guest-benefit-title {
-	display: block;
-	font-size: 27rpx;
-	font-weight: 700;
-	color: #332D28;
-}
-
-.guest-benefit-sub {
-	display: block;
-	margin-top: 8rpx;
 	font-size: 21rpx;
-	line-height: 1.45;
-	color: #8B8178;
+	color: #C25A28;
+	font-weight: 600;
 }
-
-.guest-benefit-btn {
+.member-upgrade-gift.muted { color: #8B8178; font-weight: 500; }
+.member-levels-toggle {
 	flex-shrink: 0;
-	padding: 12rpx 24rpx;
-	border-radius: 10rpx;
-	background: #C96B3F;
-	color: #FFFFFF;
-	font-size: 24rpx;
+	font-size: 21rpx;
 	font-weight: 700;
-	box-shadow: none;
+	color: #2D8A74;
+}
+.member-level-track {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 10rpx;
+	margin-top: 16rpx;
+	padding-top: 16rpx;
+	border-top: 1rpx dashed #EAE2D9;
+}
+.vip-level {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 12rpx 6rpx;
+	border-radius: 12rpx;
+	background: #FAF8F5;
+	border: 1rpx solid #EFE9E1;
+	opacity: 0.65;
+}
+.vip-level.active {
+	background: #FFF6EE;
+	border-color: #E8B899;
+	opacity: 1;
+}
+.member-level-icon { font-size: 26rpx; }
+.member-level-name { font-size: 20rpx; font-weight: 700; color: #332D28; margin-top: 4rpx; }
+.member-level-discount { font-size: 19rpx; color: #E05A36; font-weight: 700; margin-top: 2rpx; }
+
+/* ===== 6. 账号与设置 ===== */
+.utility-row {
+	margin: 0 24rpx;
+	padding: 0 24rpx;
+	min-height: 88rpx;
+	border-radius: 20rpx;
+	background: #FFFFFF;
+	border: 2rpx solid #EAE4DB;
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+}
+.utility-mark { font-size: 28rpx; }
+.utility-text { flex: 1; font-size: 26rpx; font-weight: 700; color: #332D28; }
+.utility-arrow { font-size: 32rpx; color: #AAA39C; }
+
+/* ===== 补填邀请码弹窗 ===== */
+.invite-modal-mask {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(24, 20, 17, 0.55);
+	z-index: 999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 36rpx;
+}
+.invite-modal-panel {
+	width: 100%;
+	padding: 28rpx;
+	border-radius: 24rpx;
+	background: #FFFDF9;
+	border: 2rpx solid #221F1D;
+	box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.22);
+}
+.invite-modal-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 12rpx;
+}
+.invite-modal-title {
+	font-size: 32rpx;
+	font-weight: 800;
+	color: #221F1D;
+}
+.invite-modal-close {
+	font-size: 30rpx;
+	color: #8B8178;
+	padding: 6rpx 10rpx;
+}
+.invite-modal-desc {
+	display: block;
+	font-size: 23rpx;
+	line-height: 1.55;
+	color: #6B6158;
+	margin-bottom: 20rpx;
+}
+.invite-modal-input {
+	width: 100%;
+	height: 84rpx;
+	padding: 0 22rpx;
+	border-radius: 14rpx;
+	background: #FFFFFF;
+	border: 2rpx solid #221F1D;
+	font-size: 30rpx;
+	font-weight: 800;
+	letter-spacing: 4rpx;
+	color: #221F1D;
+	margin-bottom: 22rpx;
+}
+.invite-modal-actions {
+	display: flex;
+	gap: 14rpx;
+}
+.invite-modal-cancel,
+.invite-modal-confirm {
+	flex: 1;
+	height: 78rpx;
+	border-radius: 14rpx;
+	font-size: 26rpx;
+	font-weight: 800;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.invite-modal-cancel {
+	background: #F3EFE9;
+	color: #5C5148;
+}
+.invite-modal-confirm {
+	background: #E05A36;
+	border: 2rpx solid #221F1D;
+	color: #FFFFFF;
+}
+.invite-modal-confirm.disabled {
+	background: #CFC7BF;
+	border-color: #B7AFA7;
 }
 
-/* ===== 2027 元旦新年红金皮肤 ===== */
+@keyframes mini-dice-roll {
+	0% { transform: rotate(0deg) scale(1); }
+	50% { transform: rotate(14deg) scale(1.08); }
+	100% { transform: rotate(0deg) scale(1); }
+}
+
+/* ===== 2027 羊年新年红金皮肤 ===== */
 .profile-festival-row {
 	display: flex;
 	align-items: center;
@@ -1950,13 +2312,11 @@ page {
 	padding-bottom: 14rpx;
 	border-bottom: 1rpx solid rgba(247, 211, 122, 0.3);
 }
-
 .profile-festival-left {
 	display: flex;
 	align-items: center;
 	gap: 10rpx;
 }
-
 .profile-festival-sheep {
 	width: 44rpx;
 	height: 44rpx;
@@ -1965,7 +2325,6 @@ page {
 	background: #FFF6EA;
 	flex-shrink: 0;
 }
-
 .profile-festival-badge {
 	padding: 4rpx 14rpx;
 	border-radius: 999rpx;
@@ -1975,7 +2334,6 @@ page {
 	font-weight: 800;
 	line-height: 1.3;
 }
-
 .profile-festival-note {
 	font-size: 21rpx;
 	color: #FFE7AC;
@@ -1985,51 +2343,49 @@ page {
 .page-wrapper.theme-new-year {
 	background: #FFF8F3;
 }
-
 .page-wrapper.theme-new-year .custom-nav {
 	background: linear-gradient(135deg, #B51D24 0%, #C82829 100%);
 	border-bottom-color: #F4C457;
 }
-
 .page-wrapper.theme-new-year .nav-title {
 	color: #FFF6DF;
 }
-
 .page-wrapper.theme-new-year .profile-panel {
 	background: linear-gradient(135deg, #8F151D 0%, #C82829 58%, #A91B22 100%);
 	border-color: #F4C457;
 	box-shadow: 0 8rpx 0 rgba(143, 21, 29, 0.18);
 }
-
 .page-wrapper.theme-new-year .profile-panel .login-btn {
 	background: #F7D37A;
 	color: #7A1418;
 	border-color: #FFF6DF;
 }
-
-.page-wrapper.theme-new-year .surface-section {
+.page-wrapper.theme-new-year .surface-section,
+.page-wrapper.theme-new-year .utility-row {
 	border-color: #F0DCD3;
 }
-
+.page-wrapper.theme-new-year .checkin-section,
+.page-wrapper.theme-new-year .invite-section {
+	border-color: #221F1D;
+	box-shadow: 4rpx 4rpx 0 rgba(184, 26, 34, 0.14);
+}
 .page-wrapper.theme-new-year .checkin-button,
-.page-wrapper.theme-new-year .guest-benefit-btn,
 .page-wrapper.theme-new-year .invite-share-btn,
+.page-wrapper.theme-new-year .invite-guest-cta,
+.page-wrapper.theme-new-year .invite-hot-badge,
 .page-wrapper.theme-new-year .order-entry-count {
-	background: #C82829;
+	background: #C82829 !important;
 }
-
 .page-wrapper.theme-new-year .checkin-main.done .checkin-button {
-	background: #E8E4DF;
-	color: #777069;
+	background: #E4F5EC !important;
+	color: #23765C !important;
 }
-
-.page-wrapper.theme-new-year .checkin-reward,
-.page-wrapper.theme-new-year .order-entry.pay .order-entry-mark {
-	background: #FFF0EC;
+.page-wrapper.theme-new-year .reward-amount,
+.page-wrapper.theme-new-year .checkin-points-go,
+.page-wrapper.theme-new-year .invite-code-act {
 	color: #C82829;
 }
-
-.page-wrapper.theme-new-year .invite-copy-link {
-	color: #C82829;
+.page-wrapper.theme-new-year .invite-reward-box.invitee .reward-amount {
+	color: #2D8A74;
 }
 </style>
