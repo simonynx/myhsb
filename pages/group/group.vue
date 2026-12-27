@@ -7,7 +7,7 @@
                 <text class="header-title">找搭子开黑</text>
                 <text class="header-sub">一个人也不尴尬 · 缺队友来凑一桌</text>
             </view>
-            <text class="header-festival-tag" v-if="isNewYearTheme">2027 新年</text>
+            <text class="header-festival-tag" v-if="isNewYearTheme">🐑 2027 羊年局</text>
         </view>
 
         <!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->

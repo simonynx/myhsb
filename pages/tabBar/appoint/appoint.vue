@@ -3,7 +3,7 @@
         <!-- 顶部自定义导航栏（精确适配状态栏与胶囊） -->
         <view class="custom-nav-wrap" :style="navBarStyle">
             <text class="nav-title">预约包厢</text>
-            <text class="nav-festival-tag" v-if="isNewYearTheme">2027</text>
+            <text class="nav-festival-tag" v-if="isNewYearTheme">🐑 2027</text>
         </view>
 
         <!-- 节日轻量顶栏挂饰（非节日自动隐藏） -->

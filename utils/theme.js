@@ -32,12 +32,12 @@ const THEMES = {
   },
   new_year: {
     key: 'new_year',
-    name: '元旦新年红金',
+    name: '2027 羊年红金',
     rootClass: 'theme-new-year',
     isFestival: true,
-    badge: '2027 新年限定',
-    greeting: '2027 元旦快乐 · 跨年开黑不打烊',
-    ctaText: '约新年局 ›',
+    badge: '2027 羊年限定',
+    greeting: '2027 羊年大吉 · 喜气洋洋来开黑',
+    ctaText: '约羊年局 ›',
     ctaPath: '/pages/tabBar/appoint/appoint',
     tabBar: {
       color: '#8D6E68',

@@ -61,7 +61,7 @@
 
 		<view class="home-navbar" :style="homeNavbarStyle">
 			<text class="home-navbar-name">{{ storeNameText }}</text>
-			<text class="home-navbar-festival" v-if="isNewYearTheme">2027 新年</text>
+			<text class="home-navbar-festival" v-if="isNewYearTheme">🐑 2027 羊年</text>
 		</view>
 
 		<!-- 节日限定挂饰与新年横幅（非节日窗口自动隐藏） -->
@@ -2643,7 +2643,9 @@ page {
 }
 
 .page-wrapper.theme-new-year {
-	background: #FFF8F3;
+	background: radial-gradient(circle at 10% 18%, rgba(244, 196, 87, 0.16), transparent 36%),
+		radial-gradient(circle at 90% 34%, rgba(200, 40, 41, 0.08), transparent 38%),
+		#FFF7F0;
 }
 
 .page-wrapper.theme-new-year .home-navbar {

@@ -6,7 +6,7 @@
 			<view class="header-copy">
 				<view class="header-title-row">
 					<text class="header-title">福利社</text>
-					<text class="header-festival-pill" v-if="isNewYearTheme">2027 新年礼</text>
+					<text class="header-festival-pill" v-if="isNewYearTheme">🐑 2027 羊年礼</text>
 				</view>
 				<text class="header-sub">领券 · 省钱卡 · 积分换好物</text>
 			</view>

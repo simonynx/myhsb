@@ -13,8 +13,11 @@
 		<!-- 用户身份与资产 -->
 		<view class="profile-panel">
 			<view class="profile-festival-row" v-if="isNewYearTheme">
-				<text class="profile-festival-badge">2027 新年通行证</text>
-				<text class="profile-festival-note">新年开黑常来摸鱼 ✦</text>
+				<view class="profile-festival-left">
+					<image class="profile-festival-sheep" src="/static/festival-sheep-2027.jpg" mode="aspectFill" />
+					<text class="profile-festival-badge">2027 羊年通行证</text>
+				</view>
+				<text class="profile-festival-note">喜气洋洋 · 羊眉吐气 ✦</text>
 			</view>
 			<view class="profile-top" v-if="hasLogin">
 				<view class="avatar-wrap" @tap="openAuthorizationModal">
@@ -1946,6 +1949,21 @@ page {
 	margin-bottom: 18rpx;
 	padding-bottom: 14rpx;
 	border-bottom: 1rpx solid rgba(247, 211, 122, 0.3);
+}
+
+.profile-festival-left {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+
+.profile-festival-sheep {
+	width: 44rpx;
+	height: 44rpx;
+	border-radius: 12rpx;
+	border: 2rpx solid #F7D37A;
+	background: #FFF6EA;
+	flex-shrink: 0;
 }
 
 .profile-festival-badge {

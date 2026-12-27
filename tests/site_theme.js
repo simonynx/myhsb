@@ -211,10 +211,17 @@ for (const item of tabPages) {
   }
 }
 
-// Verify FestivalDecor template is also WXML-safe and pure LF
+// Verify FestivalDecor template has 2027 Year of the Sheep mascot, non-blocking confetti ribbons, WXML-safety & pure LF
 const decorSrc = fs.readFileSync(path.join(root, 'components/festival-decor/festival-decor.vue'), 'utf8');
 const decorTpl = decorSrc.match(/<template>([\s\S]*?)<\/template>/)[1];
 assert(!decorSrc.includes('\r'), 'festival-decor.vue must use pure LF');
+assert(decorTpl.includes('ny-confetti-layer'), 'festival-decor.vue must include homepage floating confetti/ribbons');
+assert(decorSrc.includes('pointer-events: none'), 'confetti layer must never block clicks or scrolling');
+assert(decorTpl.includes('/static/festival-sheep-2027.jpg'), 'festival-decor.vue must display 2027 sheep mascot');
+assert(decorTpl.includes('羊'), 'festival-decor.vue must include Year of the Sheep motif');
+const sheepAssetPath = path.join(root, 'static/festival-sheep-2027.jpg');
+assert(fs.existsSync(sheepAssetPath), 'static/festival-sheep-2027.jpg must exist');
+assert(fs.statSync(sheepAssetPath).size < 32 * 1024, 'sheep mascot image must stay lightweight (<32KB)');
 assert(!/{{[^\n]*\{\s*\}/.test(decorTpl), 'festival-decor.vue WXML object literal');
 assert(!/:(?:class|style)="[^"\n]*\w+\([^"\n]*\)/.test(decorTpl), 'festival-decor.vue WXML function call');
 
