@@ -171,7 +171,6 @@
 		font-style: normal;
 		src: url('https://at.alicdn.com/t/font_1078604_w4kpxh0rafi.ttf') format('truetype');
 	}
-	@import './static/weui.css';
 	.hide{display: none !important;}
 	.disable{background-color: #ccc !important;color: #fff;}
 	.maskLayer{width:100%;height: 100vh; position: fixed;top:0;z-index:9;background: rgba(1, 1, 1,.4);-webkit-animation: spin-opacity .2s linear ;animation: spin-opacity .5s linear;}
